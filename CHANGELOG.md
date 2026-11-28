@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-11-29
+
+### Fixed
+- Deleting the open document while it had an unsaved edit no longer brings it back: the autosave flush after the delete saved the edit to the trashed copy and also put that copy back at the top of the active document list. The edit is still kept on the trashed copy, so restoring it keeps the last change (#78).
+
 ## [3.5.1] - 2026-11-23
 
 ### Added
