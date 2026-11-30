@@ -127,7 +127,12 @@ async function setEditorContent(page, markdown) {
   await lines.click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Delete');
-  await page.keyboard.insertText(markdown);
+  // A single insertText call with a very large payload stalls the CDP input
+  // path (observed at ~160 KB), so large documents go in in chunks.
+  const CHUNK = 4000;
+  for (let i = 0; i < markdown.length; i += CHUNK) {
+    await page.keyboard.insertText(markdown.slice(i, i + CHUNK));
+  }
 }
 
 async function renameFirstDoc(page, fromTitle, toTitle) {
@@ -143,7 +148,7 @@ async function renameFirstDoc(page, fromTitle, toTitle) {
 async function waitForStored(page, content, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const { docs: stored } = await page.evaluate(readIdb);
+    const { docs: stored } = await page.evaluate(`(${readIdb})()`);
     if (stored.some((d) => d.content === content)) return;
     await page.waitForTimeout(250);
   }
@@ -160,26 +165,34 @@ try {
   await waitForHealth();
   console.log(`old build serving on ${BASE}`);
 
+  console.log('launching persistent browser...');
   let browser = await chromium.launchPersistentContext(profileDir, {
     viewport: { width: 1440, height: 900 },
   });
+  console.log('browser up');
   let page = await browser.newPage();
   await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  console.log('navigated');
   await page.getByRole('heading', { name: 'MarkdownMate', exact: true }).waitFor({ timeout: 30000 });
+  console.log('editor shell visible');
   await page.waitForTimeout(2000); // let the auto-created welcome doc settle
 
   for (const doc of docs) {
+    console.log(`creating: ${doc.title}...`);
     // create via the New button, type content, rename, wait for the IDB write
     await page.getByRole('button', { name: 'New', exact: true }).click();
     await page.waitForTimeout(300);
+    console.log(`  typing ${doc.content.length} chars...`);
     await setEditorContent(page, doc.content);
+    console.log('  typed');
     await page.waitForTimeout(600); // debounce
     await renameFirstDoc(page, 'Untitled Document', doc.title);
+    console.log('  renamed');
     await waitForStored(page, doc.content);
     console.log(`created + stored: ${doc.title} (${doc.content.length} chars)`);
   }
 
-  const before = await page.evaluate(readIdb);
+  const before = await page.evaluate(`(${readIdb})()`);
   writeFileSync(path.join(workDir, 'before.json'), JSON.stringify(before, null, 2));
   console.log(`phase 1: DB version ${before.version}, ${before.docs.length} documents stored`);
 
@@ -204,7 +217,7 @@ try {
   await page.getByText('Loading...', { exact: true }).waitFor({ state: 'hidden', timeout: 15000 });
   await page.waitForTimeout(1000); // let loadDocuments + purge settle
 
-  const after = await page.evaluate(readIdb);
+  const after = await page.evaluate(`(${readIdb})()`);
   writeFileSync(path.join(workDir, 'after.json'), JSON.stringify(after, null, 2));
   console.log(`phase 2: DB version ${after.version}, ${after.docs.length} documents found`);
 
