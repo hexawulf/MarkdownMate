@@ -83,12 +83,23 @@ export function attachErrorHandler(
   app: Express,
   onError?: (status: number, message: string, err: unknown) => void,
 ) {
-  app.use((err: HttpError, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: HttpError, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
     onError?.(status, message, err);
-    if (res.headersSent) return;
-    res.status(status).json({ message });
+    if (res.headersSent) {
+      // A response is already on the wire; only Express's default handler can
+      // destroy the socket cleanly. Doing nothing here would leave the client
+      // hanging until timeout.
+      next(err);
+      return;
+    }
+    // 5xx messages are internal (Node fs/IO errors echo absolute paths, for
+    // example) and must not reach the client; the log still gets the real
+    // message via onError. 4xx messages are this app's own wording.
+    res
+      .status(status)
+      .json({ message: status >= 500 ? "Internal Server Error" : message });
   });
 }
