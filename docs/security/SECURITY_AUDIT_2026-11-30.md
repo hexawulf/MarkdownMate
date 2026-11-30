@@ -226,6 +226,8 @@ principals, no privileged actions, and no secrets.
   details — already public, recon-aid only; rewrite is a product/ops decision, deferred to the
   maintainer. The internal host name in the e2e test's code comment was removed with the WEB-003
   commit (24e6457); the user-facing prose (README, About modal, CHANGELOG) is left to the maintainer.
+  **Resolved after the audit:** the README and About modal were reworded in 4.0.0, and the
+  remaining CHANGELOG and docs/archive mentions were removed in a follow-up docs commit.
 
 ## 5. Route / endpoint access matrix
 
@@ -266,8 +268,8 @@ No POST/PUT/DELETE routes exist; no body-parsing middleware anywhere; no paramet
 
 - Add a `release.yml` with SHA-pinned actions, an audit gate and attestations (planned as part of
   the v4.0.0 release work).
-- Revisit the About-modal/docs prose that references the internal homelab (LOG-005) — a wording
-  decision, not a code fix.
+- ~~Revisit the About-modal/docs prose that references the internal homelab (LOG-005)~~ — done
+  after 4.0.0 (see §4).
 - If a stateful API endpoint is ever introduced, add rate limiting then (API-005).
 - Keep following the express 5 migration guide when the open Dependabot major is handled in the
   planned release branch (DEPS-004).

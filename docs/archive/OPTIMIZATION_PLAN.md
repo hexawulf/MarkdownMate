@@ -447,7 +447,7 @@ app.use(helmet({
 ```
 
 **Metrics:**
-- Security headers audit: `curl -I https://markdown.piapps.dev`
+- Security headers audit: `curl -I https://markdownmate.org`
 - Observatory scan: https://observatory.mozilla.org/
 - Target: A+ rating
 
@@ -648,10 +648,10 @@ npm run metrics:build
 curl -I http://localhost:5004 | grep -E "(Content-Security|Strict-Transport|X-)"
 
 # After deployment to Pi
-curl -I https://markdown.piapps.dev | grep -E "(Content-Security|Strict-Transport|X-)"
+curl -I https://markdownmate.org | grep -E "(Content-Security|Strict-Transport|X-)"
 
 # Mozilla Observatory scan
-# Before: https://observatory.mozilla.org/analyze/markdown.piapps.dev
+# Before: https://observatory.mozilla.org/analyze/markdownmate.org
 # After: Re-scan and compare score
 ```
 
@@ -828,7 +828,7 @@ echo "=================================="
 
 # Create metrics directory
 mkdir -p metrics-baseline
-cd /home/zk/projects/MarkdownMate
+cd /path/to/MarkdownMate
 
 # 1. Build metrics
 echo "📦 Running build metrics..."
@@ -949,7 +949,7 @@ git checkout -b optimize/monaco-diet
 ## Appendix: Key File Locations
 
 ```
-/home/zk/projects/MarkdownMate/
+/path/to/MarkdownMate/
 ├── scripts/
 │   ├── measure-build.js          ← Build metrics
 │   ├── analyze-monaco.js         ← Monaco analysis

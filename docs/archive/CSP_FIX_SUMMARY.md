@@ -133,7 +133,7 @@ npm start
 
 ## Testing Checklist
 
-### Manual Browser Tests (https://markdown.piapps.dev)
+### Manual Browser Tests (https://markdownmate.org)
 
 - [ ] Reload page → No CSP console errors
 - [ ] DevTools → Network → First load shows only self-hosted assets (no external requests)
@@ -146,7 +146,7 @@ npm start
 
 ### Production Environment
 ```bash
-# On piapps server
+# On the production server
 cd /path/to/MarkdownMate
 git pull
 npm install
