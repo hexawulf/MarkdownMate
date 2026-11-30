@@ -8,15 +8,18 @@
   paste attacker-influenced content; there is no auth, no server-side user data and no secret
   anywhere in the system.
 - Findings: **29 after deduplication (38 raw), 26 confirmed, 3 downgraded, 0 rejected.**
-- Confirmed by severity: **2 medium, 14 low, 10 info** (after downgrade).
+- Confirmed by severity (after the three downgrades): **2 medium, 13 low, 14 info**.
+  Fixed here: every medium and low finding (15) plus one info finding as cheap prevention
+  (API-006) — 16 findings in 15 fix commits; the remaining 13 info findings are recorded in
+  §4/§8/§9 without code changes.
 
 | Severity (final) | Confirmed | Fixed here | Deferred |
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
 | High | 0 | 0 | 0 |
 | Medium | 2 | 2 | 0 |
-| Low | 14 | 14 | 0 |
-| Info | 10 | 1 (cheap preventive) | 9 (see §8/§9) |
+| Low | 13 | 13 | 0 |
+| Info | 14 | 1 (API-006, cheap prevention) | 13 (see §4/§8/§9) |
 
 - Top 3 risks in plain language:
   1. A crafted "backup" .zip with a non-string manifest title is stored unvalidated and crashes the
