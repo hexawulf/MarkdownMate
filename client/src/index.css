@@ -1,8 +1,9 @@
 @import './print.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+/* Legacy JS config (theme tokens on CSS variables, typography prose
+   customization, plugins) — v4's compatibility layer loads it. */
+@config "../../tailwind.config.ts";
 
 :root {
   /* Minimal White/Black GitHub-style with 0xWulf Teal accents */

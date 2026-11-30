@@ -399,7 +399,7 @@ export default function Editor() {
               onClick={() => setViewMode('editor')}
               className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
                 viewMode === 'editor'
-                  ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -413,7 +413,7 @@ export default function Editor() {
               onClick={() => setViewMode('split')}
               className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
                 viewMode === 'split'
-                  ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -427,7 +427,7 @@ export default function Editor() {
               onClick={() => setViewMode('preview')}
               className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
                 viewMode === 'preview'
-                  ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
