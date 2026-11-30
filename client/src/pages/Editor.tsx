@@ -152,6 +152,17 @@ export default function Editor() {
       setLastSaved(Date.now());
       setHasUnsavedChanges(false);
     },
+    // A failed write (quota exceeded, storage blocked) used to be a console
+    // error only; the user could close the tab and lose everything since the
+    // last successful write. The edit stays pending and is retried either way.
+    onError: () => {
+      toast({
+        title: 'Could not save your change',
+        description:
+          'Writing to browser storage failed — it may be full or blocked. Your change is kept and will be retried.',
+        variant: 'destructive',
+      });
+    },
   });
 
   const handleCreateDocument = useCallback(async () => {

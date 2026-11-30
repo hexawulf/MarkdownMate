@@ -14,6 +14,13 @@ interface UseAutosaveOptions {
   paused?: boolean;
   /** Called after a successful write of the document that is still open. */
   onSave?: () => void;
+  /**
+   * Called when a write fails (quota exceeded, storage blocked/corrupted).
+   * The failed edit stays pending and is retried; surface it to the user
+   * here, or the only signal is a console error and the edit can be lost when
+   * the tab closes. Falls back to console.error when not provided.
+   */
+  onError?: (error: unknown) => void;
 }
 
 export function useAutosave({
@@ -23,12 +30,13 @@ export function useAutosave({
   debounceMs = 500,
   paused = false,
   onSave,
+  onError,
 }: UseAutosaveOptions) {
   const updateDocument = useDocumentsStore((state) => state.updateDocument);
 
   // Latest values for the callbacks the long-lived autosaver holds on to.
-  const latest = useRef({ documentId, onSave, updateDocument });
-  latest.current = { documentId, onSave, updateDocument };
+  const latest = useRef({ documentId, onSave, onError, updateDocument });
+  latest.current = { documentId, onSave, onError, updateDocument };
 
   const autosaverRef = useRef<Autosaver | null>(null);
   if (autosaverRef.current === null) {
@@ -39,7 +47,11 @@ export function useAutosave({
         if (id === latest.current.documentId) latest.current.onSave?.();
       },
       onError: (error) => {
-        console.error('Failed to autosave:', error);
+        if (latest.current.onError) {
+          latest.current.onError(error);
+        } else {
+          console.error('Failed to autosave:', error);
+        }
       },
     });
   }
