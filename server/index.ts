@@ -7,6 +7,14 @@ import logger from './src/logger';
 
 const DEFAULT_PORT = 5004;
 
+// An unset NODE_ENV must never fall into Express's "development" default:
+// the bundled server would dynamically import the Vite dev middleware and
+// either crash (dev dependencies not installed) or serve unbuilt client
+// source. Default to production; explicit NODE_ENV always wins.
+if (!process.env.NODE_ENV) {
+  process.env.NODE_ENV = "production";
+}
+
 // server/ in development, dist/ in the production bundle: the parent is the project root either way.
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = path.resolve(projectRoot, "dist", "public");
