@@ -74,14 +74,14 @@ const docs = [
   { title: 'Image doc', content: imageContent },
 ];
 
-function startServer(distDir, logFile) {
+function startServer(distDir, logFile, label) {
   const child = spawn('node', ['index.js'], {
     cwd: distDir,
     env: { ...process.env, PORT: String(port), NODE_ENV: 'production', LOG_FILE: logFile },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  child.stdout.on('data', (d) => process.stdout.write(`[old-server?] ${d}`));
-  child.stderr.on('data', (d) => process.stderr.write(`[old-server?] ${d}`));
+  child.stdout.on('data', (d) => process.stdout.write(`[${label}] ${d}`));
+  child.stderr.on('data', (d) => process.stderr.write(`[${label}] ${d}`));
   return child;
 }
 
@@ -161,7 +161,7 @@ let failures = 0;
 
 try {
   // ---------- phase 1: old build creates the documents ----------
-  let server = startServer(oldDist, path.join(workDir, 'old.log'));
+  let server = startServer(oldDist, path.join(workDir, 'old.log'), 'old-server');
   await waitForHealth();
   console.log(`old build serving on ${BASE}`);
 
@@ -201,7 +201,7 @@ try {
   await new Promise((r) => setTimeout(r, 500)); // let the port actually free up
 
   // ---------- phase 2: new build on the same origin, same profile ----------
-  server = startServer(newDist, path.join(workDir, 'new.log'));
+  server = startServer(newDist, path.join(workDir, 'new.log'), 'new-server');
   await waitForHealth();
   console.log(`new build serving on ${BASE}`);
 
