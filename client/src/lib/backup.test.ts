@@ -60,4 +60,44 @@ describe("MM-04: backup round trip", () => {
     expect(parsed[0].title).toBe("notes");
     expect(parsed[0].content).toContain("# Notes");
   });
+
+  it("drops manifest entries with a non-string title instead of storing them", async () => {
+    // A crafted zip used to persist `title: {}` verbatim; the sidebar rendered
+    // it as a React child and the app white-screened on every load after that.
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file(
+      "manifest.json",
+      JSON.stringify({
+        app: "MarkdownMate",
+        version: 1,
+        exportedAt: Date.now(),
+        documents: [
+          { id: "1", title: {}, file: "bad.md", createdAt: 0, updatedAt: 0, tags: [] },
+          { id: "2", title: "Good doc", file: "good.md", createdAt: 0, updatedAt: 0, tags: [] },
+        ],
+      }),
+    );
+    zip.file("bad.md", "poisoned");
+    zip.file("good.md", "fine");
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    const parsed = await parseBackupZip(blob);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toBe("Good doc");
+    expect(parsed[0].content).toBe("fine");
+  });
+
+  it("falls back to .md files when the manifest is entirely invalid", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("manifest.json", JSON.stringify({ documents: "not an array" }));
+    zip.file("recoverable.md", "# Still here");
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    const parsed = await parseBackupZip(blob);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toBe("recoverable");
+    expect(parsed[0].content).toContain("# Still here");
+  });
 });

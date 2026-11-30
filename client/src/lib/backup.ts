@@ -81,31 +81,55 @@ export interface ImportedDoc {
   content: string;
 }
 
+// Manifest data comes from an imported zip and is never trusted. A non-string
+// `title` (e.g. a nested object) used to survive `doc.title || 'Untitled'`,
+// was persisted to IndexedDB and crashed React's render on the next load (the
+// sidebar renders it as a React child; search lowercases it) — a persistent
+// white screen with no error boundary. Entries that do not have the documented
+// shape are dropped; if nothing valid is left, import falls back to the .md
+// files so the content is still recovered.
+function validManifestEntry(entry: unknown): entry is ManifestEntry {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    typeof (entry as Record<string, unknown>).title === 'string' &&
+    typeof (entry as Record<string, unknown>).file === 'string'
+  );
+}
+
+function manifestDocuments(manifest: unknown): ManifestEntry[] {
+  if (typeof manifest !== 'object' || manifest === null) return [];
+  const documents = (manifest as Record<string, unknown>).documents;
+  if (!Array.isArray(documents)) return [];
+  return documents.filter(validManifestEntry);
+}
+
 // Parse a backup zip into title/content pairs (exported for testing).
 export async function parseBackupZip(blob: Blob | ArrayBuffer): Promise<ImportedDoc[]> {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(blob);
 
-  let manifest: BackupManifest | null = null;
+  let manifestJson: unknown = null;
   const manifestFile = zip.file('manifest.json');
   if (manifestFile) {
     try {
-      manifest = JSON.parse(await manifestFile.async('string')) as BackupManifest;
+      manifestJson = JSON.parse(await manifestFile.async('string'));
     } catch {
-      manifest = null;
+      manifestJson = null;
     }
   }
 
   const docs: ImportedDoc[] = [];
-  if (manifest) {
-    for (const entry of manifest.documents) {
+  const entries = manifestDocuments(manifestJson);
+  if (entries.length > 0) {
+    for (const entry of entries) {
       const f = zip.file(entry.file);
       if (f) docs.push({ title: entry.title, content: await f.async('string') });
     }
     return docs;
   }
 
-  // No manifest: fall back to every .md file in the zip, titled by file name.
+  // No (valid) manifest: fall back to every .md file in the zip, titled by file name.
   const mdFiles = zip.file(/\.md$/i);
   for (const f of mdFiles) {
     const content = await f.async('string');
