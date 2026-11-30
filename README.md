@@ -112,7 +112,7 @@ Configuration is small. Copy `.env.example` to `.env` if you want to change it (
 | ---------- | -------------------------------- | --------------------------- |
 | `PORT`     | `5004`                           | Port to listen on           |
 | `NODE_ENV` | (none)                           | `production` serves `dist/` |
-| `LOG_FILE` | `/home/zk/logs/markdownmate.log` | Winston log file            |
+| `LOG_FILE` | `~/logs/markdownmate.log`        | Winston log file            |
 
 ## Scripts
 

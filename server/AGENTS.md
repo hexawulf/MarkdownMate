@@ -22,7 +22,7 @@ server/
   static.ts         # serveStatic(): production static files + SPA fallback + 404s
   vite.ts           # setupVite(): dev-only Vite middleware; log()
   index.ts          # wires dev vs prod, then listens (PORT, default 5004)
-  src/logger/       # Winston logger; path from LOG_FILE (default /home/zk/logs/markdownmate.log)
+  src/logger/       # Winston logger; path from LOG_FILE (default ~/logs/markdownmate.log)
 ```
 
 ## Conventions
