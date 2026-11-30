@@ -114,3 +114,20 @@ describe("error handler (attachErrorHandler)", () => {
     }
   });
 });
+
+describe("/api/health", () => {
+  it("sends Cache-Control: no-store", async () => {
+    const app = createApp();
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/health`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});

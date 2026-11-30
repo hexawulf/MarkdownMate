@@ -66,6 +66,9 @@ export function createApp({ onApiRequest }: CreateAppOptions = {}): Express {
 
   // Health check endpoint
   app.get("/api/health", (_req: Request, res: Response) => {
+    // A monitoring client behind a caching proxy must see the live response,
+    // not a heuristically cached one with a stale timestamp.
+    res.setHeader("Cache-Control", "no-store");
     res.status(200).json({
       status: "ok",
       timestamp: new Date().toISOString(),
