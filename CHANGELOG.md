@@ -86,7 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opened from a new "Documents" button in the header (Escape or a tap outside
   closes it), and the Settings/Export buttons show icons only. The page no
   longer scrolls sideways at 390 px.
-- Security headers (MM-09): the piapps nginx vhost no longer adds its own
+- Security headers (MM-09): the nginx vhost no longer adds its own
   X-Frame-Options, X-Content-Type-Options and X-XSS-Protection on top of the
   app's, so each is sent once, and X-XSS-Protection is the app's `0` instead of
   two conflicting values. The e2e header test now checks all three.

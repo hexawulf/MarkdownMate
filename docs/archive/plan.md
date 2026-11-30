@@ -17,7 +17,7 @@ Deliverables per PR:
 - Updated docs where relevant (README/DEPLOYMENT/CONTRIBUTING), CI tweaks if they improve speed or safety.
 - Use checklists. Mark each item done or not-applicable so I can see what you’ve covered.
 
-Project: MarkdownMate – https://markdown.piapps.dev  
+Project: MarkdownMate – https://markdownmate.org  
 Repo: https://github.com/hexawulf/MarkdownMate
 
 Goal: Use Claude Sonnet 4.5 to get maximum quick wins out of this repo: speed, security, and DX, with changes that are safe to run on my Raspberry Pi homelab (ARM) behind Cloudflare + Nginx.
