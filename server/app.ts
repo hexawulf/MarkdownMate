@@ -76,6 +76,12 @@ export function createApp({ onApiRequest }: CreateAppOptions = {}): Express {
     });
   });
 
+  // Unknown /api paths get a JSON 404 (the app's error shape), not Express's
+  // default HTML "Cannot GET /api/..." page.
+  app.use("/api", (_req: Request, res: Response) => {
+    res.status(404).json({ message: "Not found" });
+  });
+
   return app;
 }
 

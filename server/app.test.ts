@@ -66,7 +66,7 @@ describe("error handler (attachErrorHandler)", () => {
   it("hides internal 5xx messages from the client but logs them", async () => {
     const app = createApp();
     const logged: Array<{ status: number; message: string }> = [];
-    app.get("/api/boom", () => {
+    app.get("/boom", () => {
       const err = new Error("ENOENT: no such file or directory, stat '/fake/abs/path'") as never;
       throw err;
     });
@@ -77,7 +77,7 @@ describe("error handler (attachErrorHandler)", () => {
     });
     try {
       const port = (server.address() as AddressInfo).port;
-      const res = await fetch(`http://127.0.0.1:${port}/api/boom`);
+      const res = await fetch(`http://127.0.0.1:${port}/boom`);
       expect(res.status).toBe(500);
       const body = (await res.json()) as { message: string };
       // The absolute path must not reach the client...
@@ -93,7 +93,7 @@ describe("error handler (attachErrorHandler)", () => {
 
   it("keeps the app's own 4xx wording", async () => {
     const app = createApp();
-    app.get("/api/nope", () => {
+    app.get("/nope", () => {
       const err = new Error("Document not found") as never;
       (err as { status?: number }).status = 404;
       throw err;
@@ -105,7 +105,7 @@ describe("error handler (attachErrorHandler)", () => {
     });
     try {
       const port = (server.address() as AddressInfo).port;
-      const res = await fetch(`http://127.0.0.1:${port}/api/nope`);
+      const res = await fetch(`http://127.0.0.1:${port}/nope`);
       expect(res.status).toBe(404);
       const body = (await res.json()) as { message: string };
       expect(body.message).toBe("Document not found");
@@ -126,6 +126,25 @@ describe("/api/health", () => {
       const res = await fetch(`http://127.0.0.1:${port}/api/health`);
       expect(res.status).toBe(200);
       expect(res.headers.get("cache-control")).toBe("no-store");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("unknown /api routes", () => {
+  it("answer with a JSON 404, not Express's HTML page", async () => {
+    const app = createApp();
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/unknown`);
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type")).toContain("application/json");
+      const body = (await res.json()) as { message: string };
+      expect(body.message).toBe("Not found");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
