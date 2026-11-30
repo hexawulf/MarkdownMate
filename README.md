@@ -3,7 +3,7 @@
 **A fast, local-first Markdown editor with live preview. Your documents stay in your browser.**
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-3.5.2-blue" alt="v3.5.2" />
+  <img src="https://img.shields.io/badge/version-4.0.0-blue" alt="v4.0.0" />
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white" alt="Node 22+" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
@@ -248,6 +248,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 | Version   | Date       | Highlights                                                                                                                 |
 | --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [**4.0.0**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#4200---2026-11-30) | 2026-11-30 | React 19, Express 5, Tailwind 4, security audit fixes, attested releases, IndexedDB upgrade-safety check |
 | **3.5.2** | 2026-11-29 | Fix: a deleted document no longer reappears in the list when its pending autosave runs |
 | **3.5.1** | 2026-11-23 | Teal favicons & accent palette, UI contrast/toolbar/mobile/print fixes, dead-code removal (-1,091 LOC), doc alignment |
 | **3.5.0** | 2026-11-22 | Vite 8, Monaco 0.57 (worker import fixed for its new exports map), DOMPurify 3.4.18; dependency updates |

@@ -4,7 +4,7 @@ Images used by the main [README](../../README.md).
 
 | File                   | Shows                                                                 |
 | ---------------------- | --------------------------------------------------------------------- |
-| `editor-interface.png` | Split view (v3.5.1, teal accent): sidebar, Monaco editor, preview     |
+| `editor-interface.png` | Split view (v4.0.0, teal accent): sidebar, Monaco editor, preview     |
 
 ## Retaking `editor-interface.png`
 

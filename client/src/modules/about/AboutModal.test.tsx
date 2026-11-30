@@ -14,7 +14,19 @@ import { AboutModal } from "./AboutModal";
 
 afterEach(() => cleanup());
 
+// The version shown in the modal must always match the shipped release.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+  version: string;
+};
+
 describe("AboutModal developer attribution", () => {
+  it("shows the shipped version from package.json", () => {
+    render(<AboutModal open onClose={() => {}} />);
+    expect(screen.getByText(`v${pkg.version}`)).toBeTruthy();
+  });
+
   it("names the developer and links the contact email", () => {
     render(<AboutModal open onClose={() => {}} />);
 
