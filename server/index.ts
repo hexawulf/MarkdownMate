@@ -91,7 +91,17 @@ function resolveHost(): string {
   // Graceful shutdown handlers
   const shutdown = (signal: string) => {
     logger.info(`${signal} received, shutting down gracefully`);
+    // close() waits for every keep-alive connection to end; a single lingering
+    // client would stall the exit until the process manager's kill timeout.
+    // Drop idle connections first, then force the exit after a grace period.
+    server.closeIdleConnections();
+    const forceExit = setTimeout(() => {
+      logger.warn('Graceful shutdown timed out; forcing exit');
+      process.exit(1);
+    }, 10_000);
+    forceExit.unref();
     server.close(() => {
+      clearTimeout(forceExit);
       logger.info('Server closed.');
       process.exit(0);
     });
