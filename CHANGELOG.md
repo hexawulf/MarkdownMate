@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Light theme: primary buttons use dark ink text (5.05:1) instead of white (3.74:1 — a WCAG AA failure the dark theme had already fixed).
 
 ### Security
-- Full security audit (nine layers with independent verification, report in `docs/security/SECURITY_AUDIT_2026-11-30.md`); all confirmed findings fixed: crafted-import and crafted-markdown freezes (quadratic regexes, unvalidated zip manifests, unbounded import sizes), raw `err.message` on 5xx, missing SRI on the exported HTML's CDN stylesheet, a cross-tab autosave race, `.gitignore` coverage for Vite's non-local env files, a full-dependency audit gate in CI, and CSP-directive pinning in the e2e header test.
+- Full security audit (nine layers with independent verification, report in `docs/security/SECURITY_AUDIT_2026-11-30.md`); every medium and low finding is fixed (info items are recorded in the report): crafted-import and crafted-markdown freezes (quadratic regexes, unvalidated zip manifests, unbounded import sizes), raw `err.message` on 5xx, missing SRI on the exported HTML's CDN stylesheet, a cross-tab autosave race, `.gitignore` coverage for Vite's non-local env files, a full-dependency audit gate in CI, and CSP-directive pinning in the e2e header test.
 
 ## [3.5.2] - 2026-11-29
 

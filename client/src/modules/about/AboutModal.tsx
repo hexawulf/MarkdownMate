@@ -72,7 +72,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             <h3 className="font-semibold mb-2">What&apos;s new in 4.0</h3>
             <ul className="text-sm text-muted-foreground space-y-1">
               <li>• <strong>React 19, Express 5, Tailwind 4</strong> — the whole stack on current majors</li>
-              <li>• <strong>Security audit edition</strong> — every confirmed finding from a nine-layer audit is fixed</li>
+              <li>• <strong>Security audit edition</strong> — every medium and low finding from a nine-layer audit is fixed; info items are recorded in the report</li>
               <li>• <strong>Attested releases</strong> — tag builds ship a signed tarball, SBOM and checksums</li>
               <li>• <strong>Clearer failures</strong> — a failed save now tells you instead of failing silently</li>
               <li>• <strong>Same local-first promise</strong> — documents stay in this browser, schema unchanged</li>
