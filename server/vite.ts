@@ -19,7 +19,9 @@ export async function setupVite(app: Express, server: Server, projectRoot: strin
     server: {
       middlewareMode: true,
       hmr: { server },
-      allowedHosts: true,
+      // Keep Vite's default Host-header check (DNS-rebinding protection).
+      // allowedHosts: true would disable it; add specific hosts here only if
+      // a dev domain is ever actually needed.
     },
   });
 

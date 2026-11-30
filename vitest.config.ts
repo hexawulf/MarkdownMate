@@ -14,7 +14,7 @@ export default defineConfig({
     // jsdom with a `// @vitest-environment jsdom` pragma at the top of the file.
     environment: "node",
     setupFiles: ["client/src/test/setup.ts"],
-    include: ["client/src/**/*.test.{ts,tsx}", "server/**/*.test.ts"],
+    include: ["client/src/**/*.test.{ts,tsx}", "server/**/*.test.ts", "tests/*.test.ts"],
     coverage: {
       provider: "v8",
       include: [

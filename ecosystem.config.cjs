@@ -8,9 +8,9 @@ module.exports = {
     env: {
       PORT: 5004,
       NODE_ENV: 'production',
-      // LOG_FILE defaults to /home/zk/logs/markdownmate.log in the logger, where
-      // PiDeck reads it; set here explicitly so it is visible to operators.
-      LOG_FILE: '/home/zk/logs/markdownmate.log'
+      // LOG_FILE is not set here on purpose: the logger defaults to
+      // <user's home>/logs/markdownmate.log, which is where log tooling reads
+      // it on the reference deployment. Set it here or in .env to move it.
     },
     watch: false,
     instances: 1,

@@ -52,8 +52,9 @@ PM2 is a production process manager for Node.js applications.
        env_file: '.env',
        env: {
          PORT: 5004,
-         NODE_ENV: 'production',
-         LOG_FILE: '/home/zk/logs/markdownmate.log'
+         NODE_ENV: 'production'
+         // LOG_FILE defaults to ~/logs/markdownmate.log in the logger; set it
+         // here or in .env to move it.
        },
        watch: false,
        instances: 1,

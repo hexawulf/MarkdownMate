@@ -1,0 +1,88 @@
+name: Release
+
+# Creates the GitHub release for a v* tag: never run `gh release create` by hand.
+# The tarball is dist/ (safe: nothing secret is baked into the build; the step
+# below also asserts it contains no .env* files), plus a CycloneDX SBOM and
+# SHA256SUMS, all attested with the workflow's id-token.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Align npm version
+        run: npm install -g --ignore-scripts npm@11.13.0
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      # Full audit (not --omit=dev): the shipped browser bundle is built from
+      # devDependencies, so a dev-only gate would never see it.
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Build application
+        run: npm run build
+
+      - name: Create release assets
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          node -e 'if (require("./package.json").version !== process.argv[1]) { console.error(`package.json version ${require("./package.json").version} != tag ${process.argv[1]}`); process.exit(1) }' "$version"
+          mkdir -p release
+          npm sbom --sbom-format=cyclonedx --sbom-type=application > "release/markdownmate-${RELEASE_TAG}-sbom.cdx.json"
+          tar -czf "release/markdownmate-${RELEASE_TAG}.tar.gz" dist
+          # Defense in depth: the build must never ship an env file.
+          if tar -tzf "release/markdownmate-${RELEASE_TAG}.tar.gz" | grep -E '(^|/)\.env'; then
+            echo "ERROR: .env* file found in the tarball" >&2
+            exit 1
+          fi
+          cd release
+          sha256sum "markdownmate-${RELEASE_TAG}.tar.gz" "markdownmate-${RELEASE_TAG}-sbom.cdx.json" > SHA256SUMS
+          cd ..
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+
+      - name: Attest release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/markdownmate-*
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          gh release create "$RELEASE_TAG" release/markdownmate-* release/SHA256SUMS \
+            --verify-tag --title "MarkdownMate ${version}" --notes-file release-notes.md

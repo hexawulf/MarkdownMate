@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-11-30
+
+### Added
+- **Attested releases:** pushing a `v*` tag now builds the release automatically — dist tarball (asserted to contain no `.env*` files), CycloneDX SBOM and SHA256SUMS, signed with build attestations, notes taken from this changelog.
+- **IndexedDB upgrade-safety check** (`npm run test:idb-upgrade`): drives the previous release and the new build in the same persistent browser profile and proves the database stays at version 2 with every document intact. Run it during release verification.
+- **Accessibility & CSP e2e suite:** a full editing session with zero `securitypolicyviolation` events and zero console errors, axe scans for WCAG 2 A/AA in both themes, and a 390 px no-horizontal-scroll check.
+- **Autosave failure toasts:** a failed write (storage full or blocked) now tells the user instead of only logging to the console; the edit stays pending and is retried.
+
+### Changed
+- React 18 → 19, Express 4 → 5, Tailwind CSS 3 → 4 (via `@tailwindcss/postcss`, typography and animate plugins preserved, v4 utility renames applied), tailwind-merge 3, jest-dom 8 with vitest 5, dotenv 18, and the CI matrix on Node 24 to match production.
+- The server binds `127.0.0.1` by default (set `HOST` to serve on other interfaces), an unset `NODE_ENV` now fails safe to production, and graceful shutdown can no longer be stalled by a keep-alive connection.
+- The default log file is `<user's home>/logs/markdownmate.log` instead of a hard-coded path; `LOG_FILE` still overrides it.
+- Unknown `/api/*` routes answer with the app's JSON error shape instead of an Express HTML page.
+- Light theme: primary buttons use dark ink text (5.05:1) instead of white (3.74:1 — a WCAG AA failure the dark theme had already fixed).
+
+### Security
+- Full security audit (nine layers with independent verification, report in `docs/security/SECURITY_AUDIT_2026-11-30.md`); every medium and low finding is fixed (info items are recorded in the report): crafted-import and crafted-markdown freezes (quadratic regexes, unvalidated zip manifests, unbounded import sizes), raw `err.message` on 5xx, missing SRI on the exported HTML's CDN stylesheet, a cross-tab autosave race, `.gitignore` coverage for Vite's non-local env files, a full-dependency audit gate in CI, and CSP-directive pinning in the e2e header test.
+
 ## [3.5.2] - 2026-11-29
 
 ### Fixed

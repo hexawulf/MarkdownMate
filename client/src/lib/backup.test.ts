@@ -1,6 +1,6 @@
 // MM-04: export-all / import round trip.
 import { describe, expect, it } from "vitest";
-import { buildBackupZip, parseBackupZip, type ManifestEntry } from "./backup";
+import { buildBackupZip, parseBackupZip, readImportFiles, type ManifestEntry } from "./backup";
 import type { Document } from "@/stores/useDocumentsStore";
 
 function doc(partial: Partial<Document>): Document {
@@ -59,5 +59,61 @@ describe("MM-04: backup round trip", () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0].title).toBe("notes");
     expect(parsed[0].content).toContain("# Notes");
+  });
+
+  it("drops manifest entries with a non-string title instead of storing them", async () => {
+    // A crafted zip used to persist `title: {}` verbatim; the sidebar rendered
+    // it as a React child and the app white-screened on every load after that.
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file(
+      "manifest.json",
+      JSON.stringify({
+        app: "MarkdownMate",
+        version: 1,
+        exportedAt: Date.now(),
+        documents: [
+          { id: "1", title: {}, file: "bad.md", createdAt: 0, updatedAt: 0, tags: [] },
+          { id: "2", title: "Good doc", file: "good.md", createdAt: 0, updatedAt: 0, tags: [] },
+        ],
+      }),
+    );
+    zip.file("bad.md", "poisoned");
+    zip.file("good.md", "fine");
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    const parsed = await parseBackupZip(blob);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toBe("Good doc");
+    expect(parsed[0].content).toBe("fine");
+  });
+
+  it("falls back to .md files when the manifest is entirely invalid", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("manifest.json", JSON.stringify({ documents: "not an array" }));
+    zip.file("recoverable.md", "# Still here");
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    const parsed = await parseBackupZip(blob);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toBe("recoverable");
+    expect(parsed[0].content).toContain("# Still here");
+  });
+
+  it("rejects a zip whose entries decompress past the import limit (zip bomb)", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    // 60 MB of highly compressible text: a ~60 KB entry that used to be
+    // fully inflated into tab memory with no cap.
+    zip.file("bomb.md", "A".repeat(60 * 1024 * 1024));
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    await expect(parseBackupZip(blob)).rejects.toThrow(/too large/i);
+  });
+
+  it("rejects a loose .md file larger than the import limit", async () => {
+    const file = new File(["B".repeat(51 * 1024 * 1024)], "big.md", { type: "text/markdown" });
+    await expect(readImportFiles([file])).rejects.toThrow(/too large/i);
   });
 });

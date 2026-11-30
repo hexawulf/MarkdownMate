@@ -152,6 +152,17 @@ export default function Editor() {
       setLastSaved(Date.now());
       setHasUnsavedChanges(false);
     },
+    // A failed write (quota exceeded, storage blocked) used to be a console
+    // error only; the user could close the tab and lose everything since the
+    // last successful write. The edit stays pending and is retried either way.
+    onError: () => {
+      toast({
+        title: 'Could not save your change',
+        description:
+          'Writing to browser storage failed — it may be full or blocked. Your change is kept and will be retried.',
+        variant: 'destructive',
+      });
+    },
   });
 
   const handleCreateDocument = useCallback(async () => {
@@ -388,7 +399,7 @@ export default function Editor() {
               onClick={() => setViewMode('editor')}
               className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
                 viewMode === 'editor'
-                  ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -402,7 +413,7 @@ export default function Editor() {
               onClick={() => setViewMode('split')}
               className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
                 viewMode === 'split'
-                  ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -416,7 +427,7 @@ export default function Editor() {
               onClick={() => setViewMode('preview')}
               className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
                 viewMode === 'preview'
-                  ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

@@ -3,7 +3,7 @@
 **A fast, local-first Markdown editor with live preview. Your documents stay in your browser.**
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-3.5.2-blue" alt="v3.5.2" />
+  <img src="https://img.shields.io/badge/version-4.0.0-blue" alt="v4.0.0" />
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white" alt="Node 22+" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
@@ -112,7 +112,7 @@ Configuration is small. Copy `.env.example` to `.env` if you want to change it (
 | ---------- | -------------------------------- | --------------------------- |
 | `PORT`     | `5004`                           | Port to listen on           |
 | `NODE_ENV` | (none)                           | `production` serves `dist/` |
-| `LOG_FILE` | `/home/zk/logs/markdownmate.log` | Winston log file            |
+| `LOG_FILE` | `~/logs/markdownmate.log`        | Winston log file            |
 
 ## Scripts
 
@@ -126,6 +126,7 @@ Configuration is small. Copy `.env.example` to `.env` if you want to change it (
 | `npm run test:coverage` | Run the tests with V8 coverage                            |
 | `npm run test:e2e`      | Playwright browser smoke test against the production build |
 | `npm run test:e2e:live` | Run only the read-only `@live` tests against markdownmate.org |
+| `npm run test:idb-upgrade` | IndexedDB upgrade-safety check: builds old/new dists, proves the DB stays at version 2 with every document intact (see `scripts/idb-upgrade-safety.mjs`; run during release verification) |
 | `npm run lint`          | ESLint                                                    |
 | `npm run lint:fix`      | ESLint with automatic fixes                               |
 | `npm run typecheck`     | TypeScript check (`tsc --noEmit`)                         |
@@ -186,7 +187,7 @@ scripts/                 Build helpers and performance measurements
 
 ## Deployment
 
-MarkdownMate runs on piapps under pm2, behind nginx with TLS.
+MarkdownMate runs under pm2, behind nginx with TLS.
 
 ```bash
 git pull --ff-only origin main
@@ -247,6 +248,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 | Version   | Date       | Highlights                                                                                                                 |
 | --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [**4.0.0**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#400---2026-11-30) | 2026-11-30 | React 19, Express 5, Tailwind 4, security audit fixes, attested releases, IndexedDB upgrade-safety check |
 | **3.5.2** | 2026-11-29 | Fix: a deleted document no longer reappears in the list when its pending autosave runs |
 | **3.5.1** | 2026-11-23 | Teal favicons & accent palette, UI contrast/toolbar/mobile/print fixes, dead-code removal (-1,091 LOC), doc alignment |
 | **3.5.0** | 2026-11-22 | Vite 8, Monaco 0.57 (worker import fixed for its new exports map), DOMPurify 3.4.18; dependency updates |

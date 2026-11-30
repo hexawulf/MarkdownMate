@@ -1,10 +1,14 @@
 import winston from 'winston';
 import path from 'path';
+import os from 'os';
 import fs from 'fs';
 
-// Centralized log path used by PiDeck. Overridable via LOG_FILE (MM-09); the
-// current production path is the default so nothing changes unless set.
-const centralizedLogFile = process.env.LOG_FILE || '/home/zk/logs/markdownmate.log';
+// Default log file: <user's home>/logs/markdownmate.log. Overridable via
+// LOG_FILE (MM-09). The default stays under the account that runs the server,
+// so it is writable for any operator, not just this project's original host;
+// external log tooling that tails the file should set LOG_FILE explicitly.
+const centralizedLogFile =
+  process.env.LOG_FILE || path.join(os.homedir(), 'logs', 'markdownmate.log');
 
 // Ensure the target log directory exists
 const centralizedLogDir = path.dirname(centralizedLogFile);

@@ -113,23 +113,6 @@ export default {
         border: "rgb(var(--border))",
         input: "rgb(var(--input))",
         ring: "rgb(var(--ring))",
-        chart: {
-          "1": "rgb(var(--chart-1))",
-          "2": "rgb(var(--chart-2))",
-          "3": "rgb(var(--chart-3))",
-          "4": "rgb(var(--chart-4))",
-          "5": "rgb(var(--chart-5))",
-        },
-        sidebar: {
-          DEFAULT: "rgb(var(--sidebar-background))",
-          foreground: "rgb(var(--sidebar-foreground))",
-          primary: "rgb(var(--sidebar-primary))",
-          "primary-foreground": "rgb(var(--sidebar-primary-foreground))",
-          accent: "rgb(var(--sidebar-accent))",
-          "accent-foreground": "rgb(var(--sidebar-accent-foreground))",
-          border: "rgb(var(--sidebar-border))",
-          ring: "rgb(var(--sidebar-ring))",
-        },
       },
       keyframes: {
         "accordion-down": {

@@ -25,11 +25,15 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          # Match the production runtime major.
+          node-version: 24
           cache: npm
 
       - run: npm ci
-      - run: npm audit --omit=dev --audit-level=high
+      # Full audit (no --omit=dev): react, monaco, katex, prism, jszip and the
+      # whole rehype chain that ends up in the shipped browser bundle are all
+      # devDependencies, so a dev-only gate would never see them.
+      - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test

@@ -66,11 +66,20 @@ export function createApp({ onApiRequest }: CreateAppOptions = {}): Express {
 
   // Health check endpoint
   app.get("/api/health", (_req: Request, res: Response) => {
+    // A monitoring client behind a caching proxy must see the live response,
+    // not a heuristically cached one with a stale timestamp.
+    res.setHeader("Cache-Control", "no-store");
     res.status(200).json({
       status: "ok",
       timestamp: new Date().toISOString(),
       service: "MarkdownMate",
     });
+  });
+
+  // Unknown /api paths get a JSON 404 (the app's error shape), not Express's
+  // default HTML "Cannot GET /api/..." page.
+  app.use("/api", (_req: Request, res: Response) => {
+    res.status(404).json({ message: "Not found" });
   });
 
   return app;
@@ -83,12 +92,23 @@ export function attachErrorHandler(
   app: Express,
   onError?: (status: number, message: string, err: unknown) => void,
 ) {
-  app.use((err: HttpError, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: HttpError, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
     onError?.(status, message, err);
-    if (res.headersSent) return;
-    res.status(status).json({ message });
+    if (res.headersSent) {
+      // A response is already on the wire; only Express's default handler can
+      // destroy the socket cleanly. Doing nothing here would leave the client
+      // hanging until timeout.
+      next(err);
+      return;
+    }
+    // 5xx messages are internal (Node fs/IO errors echo absolute paths, for
+    // example) and must not reach the client; the log still gets the real
+    // message via onError. 4xx messages are this app's own wording.
+    res
+      .status(status)
+      .json({ message: status >= 500 ? "Internal Server Error" : message });
   });
 }

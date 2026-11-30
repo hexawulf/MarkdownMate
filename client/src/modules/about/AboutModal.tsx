@@ -15,7 +15,7 @@ interface AboutModalProps {
   onClose: () => void;
 }
 
-const APP_VERSION = '3.5.2';
+const APP_VERSION = '4.0.0';
 const RELEASE_DATE = 'November 2026';
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
@@ -69,13 +69,13 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
 
           {/* What's new */}
           <section>
-            <h3 className="font-semibold mb-2">What&apos;s new in 3.5</h3>
+            <h3 className="font-semibold mb-2">What&apos;s new in 4.0</h3>
             <ul className="text-sm text-muted-foreground space-y-1">
-              <li>• <strong>Vite 8 &amp; Monaco 0.57</strong> — faster production builds and updated editor runtime</li>
-              <li>• <strong>Sync scroll</strong> — in Split view the preview follows the editor line by line, and back (toggle in Settings)</li>
-              <li>• <strong>Works on phones</strong> — the document list opens as a slide-over panel from the header</li>
-              <li>• <strong>Sidebar stays in sync</strong> — documents created, renamed or deleted in another tab show up without a reload</li>
-              <li>• <strong>KaTeX 0.19 &amp; hardened deps</strong> — updated math renderer and 0 production audit findings</li>
+              <li>• <strong>React 19, Express 5, Tailwind 4</strong> — the whole stack on current majors</li>
+              <li>• <strong>Security audit edition</strong> — every medium and low finding from a nine-layer audit is fixed; info items are recorded in the report</li>
+              <li>• <strong>Attested releases</strong> — tag builds ship a signed tarball, SBOM and checksums</li>
+              <li>• <strong>Clearer failures</strong> — a failed save now tells you instead of failing silently</li>
+              <li>• <strong>Same local-first promise</strong> — documents stay in this browser, schema unchanged</li>
             </ul>
           </section>
 
@@ -145,7 +145,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           <section>
             <h3 className="font-semibold mb-2">Hosting & Privacy</h3>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Self-hosted on Raspberry Pi (piapps). All document processing happens locally in your browser. 
+              Self-hosted on a Raspberry Pi. All document processing happens locally in your browser.
               No analytics and no data collection. The only outbound requests are remote images
               you reference in your Markdown, which load over HTTPS from their hosts.
             </p>

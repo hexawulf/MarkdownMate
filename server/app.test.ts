@@ -1,7 +1,7 @@
 import { type AddressInfo } from "net";
 import { type Server } from "http";
 import { afterEach, describe, expect, it } from "vitest";
-import { createApp } from "./app";
+import { attachErrorHandler, createApp } from "./app";
 
 /**
  * The dev-mode CSP relaxation must FAIL CLOSED: only an exact
@@ -59,5 +59,94 @@ describe("CSP script-src (dev relaxation fails closed)", () => {
     // No 'unsafe-inline' and no eval: the relaxation is a single pinned hash.
     expect(scriptSrc).not.toContain("'unsafe-inline'");
     expect(scriptSrc).not.toContain("'unsafe-eval'");
+  });
+});
+
+describe("error handler (attachErrorHandler)", () => {
+  it("hides internal 5xx messages from the client but logs them", async () => {
+    const app = createApp();
+    const logged: Array<{ status: number; message: string }> = [];
+    app.get("/boom", () => {
+      const err = new Error("ENOENT: no such file or directory, stat '/fake/abs/path'") as never;
+      throw err;
+    });
+    attachErrorHandler(app, (status, message) => logged.push({ status, message }));
+
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/boom`);
+      expect(res.status).toBe(500);
+      const body = (await res.json()) as { message: string };
+      // The absolute path must not reach the client...
+      expect(body.message).toBe("Internal Server Error");
+      expect(body.message).not.toContain("/fake/abs/path");
+      // ...but the real message still reaches the log hook.
+      expect(logged[0].status).toBe(500);
+      expect(logged[0].message).toContain("/fake/abs/path");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("keeps the app's own 4xx wording", async () => {
+    const app = createApp();
+    app.get("/nope", () => {
+      const err = new Error("Document not found") as never;
+      (err as { status?: number }).status = 404;
+      throw err;
+    });
+    attachErrorHandler(app);
+
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/nope`);
+      expect(res.status).toBe(404);
+      const body = (await res.json()) as { message: string };
+      expect(body.message).toBe("Document not found");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("/api/health", () => {
+  it("sends Cache-Control: no-store", async () => {
+    const app = createApp();
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/health`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("unknown /api routes", () => {
+  it("answer with a JSON 404, not Express's HTML page", async () => {
+    const app = createApp();
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/unknown`);
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type")).toContain("application/json");
+      const body = (await res.json()) as { message: string };
+      expect(body.message).toBe("Not found");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

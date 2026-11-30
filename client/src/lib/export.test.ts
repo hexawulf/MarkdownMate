@@ -42,6 +42,25 @@ describe("buildHtmlDocument", () => {
     expect(doc).toContain(`https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css`);
   });
 
+  it("loads the stylesheet with Subresource Integrity", () => {
+    const doc = buildHtmlDocument("t", "", katexVersion);
+    expect(doc).toMatch(/<link rel="stylesheet"[^>]*integrity="sha384-[^"]+"[^>]*crossorigin="anonymous"/);
+  });
+
+  it("carries the correct SRI hash for the installed KaTeX (self-updating guard)", async () => {
+    // The hash must always match the installed katex package, so an upgrade
+    // that forgets to update KATEX_CSS_INTEGRITY fails here with the expected
+    // value instead of silently shipping integrity-free (or broken) exports.
+    const { createHash } = await import("node:crypto");
+    const { readFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    // vitest runs from the repo root, so the installed package lives there.
+    const css = await readFile(join(process.cwd(), "node_modules/katex/dist/katex.min.css"));
+    const expected = `sha384-${createHash("sha384").update(css).digest("base64")}`;
+    const doc = buildHtmlDocument("t", "", katexVersion);
+    expect(doc).toContain(`integrity="${expected}"`);
+  });
+
   it("includes the body and token colours for highlighted code", () => {
     const doc = buildHtmlDocument("t", '<pre><code><span class="token keyword">const</span></code></pre>', katexVersion);
     expect(doc).toContain('<span class="token keyword">const</span>');

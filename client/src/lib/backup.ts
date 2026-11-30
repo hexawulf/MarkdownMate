@@ -81,34 +81,94 @@ export interface ImportedDoc {
   content: string;
 }
 
+// Import size limits: every entry was fully inflated into tab memory with no
+// cap, so a small crafted "backup" .zip (or one giant .md) could OOM the tab.
+// jszip exposes each entry's uncompressed size in its metadata; entries are
+// checked before reading and the inflated string is re-checked afterwards
+// (defensive against inconsistent headers).
+export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
+
+function zipEntryUncompressedSize(file: unknown): number {
+  // jszip keeps each entry's uncompressed size in its internal `_data` record.
+  const data = (file as { _data?: { uncompressedSize?: unknown } })._data;
+  const size = data?.uncompressedSize;
+  return typeof size === 'number' && size >= 0 ? size : Number.MAX_SAFE_INTEGER;
+}
+
+async function readZipEntryText(file: { async: (type: 'string') => Promise<string> }): Promise<string> {
+  if (zipEntryUncompressedSize(file) > MAX_IMPORT_BYTES) {
+    throw new Error('Import is too large: a single entry exceeds the 50 MB limit.');
+  }
+  const content = await file.async('string');
+  if (content.length > MAX_IMPORT_BYTES) {
+    throw new Error('Import is too large: a single entry exceeds the 50 MB limit.');
+  }
+  return content;
+}
+
+// Manifest data comes from an imported zip and is never trusted. A non-string
+// `title` (e.g. a nested object) used to survive `doc.title || 'Untitled'`,
+// was persisted to IndexedDB and crashed React's render on the next load (the
+// sidebar renders it as a React child; search lowercases it) — a persistent
+// white screen with no error boundary. Entries that do not have the documented
+// shape are dropped; if nothing valid is left, import falls back to the .md
+// files so the content is still recovered.
+function validManifestEntry(entry: unknown): entry is ManifestEntry {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    typeof (entry as Record<string, unknown>).title === 'string' &&
+    typeof (entry as Record<string, unknown>).file === 'string'
+  );
+}
+
+function manifestDocuments(manifest: unknown): ManifestEntry[] {
+  if (typeof manifest !== 'object' || manifest === null) return [];
+  const documents = (manifest as Record<string, unknown>).documents;
+  if (!Array.isArray(documents)) return [];
+  return documents.filter(validManifestEntry);
+}
+
 // Parse a backup zip into title/content pairs (exported for testing).
 export async function parseBackupZip(blob: Blob | ArrayBuffer): Promise<ImportedDoc[]> {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(blob);
 
-  let manifest: BackupManifest | null = null;
+  let manifestJson: unknown = null;
   const manifestFile = zip.file('manifest.json');
   if (manifestFile) {
     try {
-      manifest = JSON.parse(await manifestFile.async('string')) as BackupManifest;
+      manifestJson = JSON.parse(await manifestFile.async('string'));
     } catch {
-      manifest = null;
+      manifestJson = null;
     }
   }
 
   const docs: ImportedDoc[] = [];
-  if (manifest) {
-    for (const entry of manifest.documents) {
+  const entries = manifestDocuments(manifestJson);
+  if (entries.length > 0) {
+    let total = 0;
+    for (const entry of entries) {
       const f = zip.file(entry.file);
-      if (f) docs.push({ title: entry.title, content: await f.async('string') });
+      if (!f) continue;
+      total += zipEntryUncompressedSize(f);
+      if (total > MAX_IMPORT_BYTES) {
+        throw new Error('Import is too large: the backup exceeds the 50 MB limit.');
+      }
+      docs.push({ title: entry.title, content: await readZipEntryText(f) });
     }
     return docs;
   }
 
-  // No manifest: fall back to every .md file in the zip, titled by file name.
+  // No (valid) manifest: fall back to every .md file in the zip, titled by file name.
   const mdFiles = zip.file(/\.md$/i);
+  let total = 0;
   for (const f of mdFiles) {
-    const content = await f.async('string');
+    total += zipEntryUncompressedSize(f);
+    if (total > MAX_IMPORT_BYTES) {
+      throw new Error('Import is too large: the backup exceeds the 50 MB limit.');
+    }
+    const content = await readZipEntryText(f);
     const title = f.name.replace(/\.md$/i, '').split('/').pop() || 'Untitled';
     docs.push({ title, content });
   }
@@ -124,6 +184,9 @@ export async function readImportFiles(files: FileList | File[]): Promise<Importe
       const buf = await file.arrayBuffer();
       docs.push(...(await parseBackupZip(buf)));
     } else if (file.name.toLowerCase().endsWith('.md') || file.type === 'text/markdown') {
+      if (file.size > MAX_IMPORT_BYTES) {
+        throw new Error('Import is too large: a single file exceeds the 50 MB limit.');
+      }
       const content = await file.text();
       const title = file.name.replace(/\.md$/i, '') || 'Untitled';
       docs.push({ title, content });

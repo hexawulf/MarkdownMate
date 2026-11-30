@@ -35,16 +35,33 @@ export function exportAsMarkdown(title: string, content: string) {
  * Wrap rendered markdown in a standalone HTML page.
  *
  * Everything is inline except the KaTeX stylesheet and fonts, which are loaded
- * from jsDelivr at the version of KaTeX that produced the markup.
+ * from jsDelivr at the version of KaTeX that produced the markup. The
+ * stylesheet link carries Subresource Integrity: exported files are opened
+ * from file:// where no page CSP applies, so a CDN or package compromise must
+ * not be able to inject CSS into documents shared years from now.
+ *
+ * The version is pinned by the lockfile; when KaTeX is upgraded, the new hash
+ * must be added here or the export fails closed (and export.test.ts prints the
+ * expected hash, computed from the installed package).
  */
+const KATEX_CSS_INTEGRITY: Record<string, string> = {
+  '0.19.1': 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG',
+};
+
 export function buildHtmlDocument(title: string, html: string, katexVersion: string): string {
+  const integrity = KATEX_CSS_INTEGRITY[katexVersion];
+  if (!integrity) {
+    throw new Error(
+      `No SRI hash for katex@${katexVersion}. Recompute the sha384 of its dist/katex.min.css and add it to KATEX_CSS_INTEGRITY.`,
+    );
+  }
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css" integrity="${integrity}" crossorigin="anonymous">
   <style>
     * {
       margin: 0;

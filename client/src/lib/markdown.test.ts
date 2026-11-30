@@ -17,6 +17,27 @@ describe("extractPlainText", () => {
   it("strips formatting characters and collapses whitespace", () => {
     expect(extractPlainText("# Title\n\n**bold**   _it_ ~~gone~~")).toBe("Title bold it gone");
   });
+
+  it("keeps unclosed constructs instead of hanging on them", () => {
+    // No closing marker anywhere: the text is kept (same as before the fix),
+    // and the scan stays linear.
+    expect(extractPlainText("![")).toBe("![");
+    expect(extractPlainText("[unclosed link")).toBe("[unclosed link");
+    expect(extractPlainText("<unclosed tag")).toBe("<unclosed tag");
+  });
+
+  it("stays linear on adversarial input that used to be quadratic (ReDoS)", () => {
+    // 100k unclosed image starts + 100k unclosed angle brackets, ~500 KB on
+    // one line. The old regex implementation scanned to end-of-input at every
+    // "!" and "<" position; 80 KB of this froze the tab. Unclosed constructs
+    // are kept verbatim, so the output equals the input here.
+    const payload = "![".repeat(100_000) + "<".repeat(100_000);
+    const start = Date.now();
+    const text = extractPlainText(payload);
+    const elapsed = Date.now() - start;
+    expect(text).toBe(payload);
+    expect(elapsed).toBeLessThan(5_000);
+  });
 });
 
 describe("countMarkdown", () => {
