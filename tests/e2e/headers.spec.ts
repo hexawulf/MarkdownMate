@@ -10,9 +10,10 @@ test.describe('8. headers and routing @live', () => {
   test('GET / sends each security header exactly once, a CSP with img-src https:, and no X-Powered-By', async ({
     request,
   }) => {
-    // The app (helmet) owns these headers. Until 3.3.1 the piapps nginx vhost
-    // added its own copies (MM-09), so live responses carried two of each and
-    // a conflicting X-XSS-Protection. This guards against that coming back.
+    // The app (helmet) owns these headers. Until 3.3.1 the edge reverse-proxy
+    // vhost added its own copies (MM-09), so live responses carried two of
+    // each and a conflicting X-XSS-Protection. This guards against that
+    // coming back.
     const response = await request.get('/')
     expect(response.status()).toBe(200)
 
@@ -24,7 +25,7 @@ test.describe('8. headers and routing @live', () => {
     expect(response.headers()['x-xss-protection']).toBe('0')
   })
 
-  test('GET / CSP allows https images and there is no X-Powered-By', async ({ request }) => {
+  test('GET / CSP allows https images and pins the strict directives', async ({ request }) => {
     const response = await request.get('/')
     expect(response.status()).toBe(200)
 
@@ -33,6 +34,25 @@ test.describe('8. headers and routing @live', () => {
     // img-src must include https: so remote images render (MM-03).
     const imgSrc = /img-src([^;]*)/.exec(csp ?? '')?.[1] ?? ''
     expect(imgSrc).toContain('https:')
+
+    // Pin the shape of the strict policy, not just its presence: the preview
+    // renders through dangerouslySetInnerHTML, and script-src 'self' (no
+    // 'unsafe-inline', no 'unsafe-eval') is the backstop behind rehype-sanitize.
+    // A helmet regression that weakens any of these must fail CI.
+    const directive = (name: string): string =>
+      new RegExp(`(?:^|;)\\s*${name}\\s+([^;]*)`).exec(csp ?? '')?.[1]?.trim() ?? ''
+    expect(directive('script-src')).toBe("'self'")
+    expect(directive('script-src-attr')).toBe("'none'")
+    expect(directive('object-src')).toBe("'none'")
+    expect(directive('connect-src')).toBe("'self'")
+    expect(directive('child-src')).toBe("'none'")
+    expect(directive('base-uri')).toBe("'self'")
+    expect(directive('frame-ancestors')).toBe("'none'")
+    // Known exceptions, pinned so they cannot silently widen:
+    // style-src 'unsafe-inline' (Monaco/print CSS), worker-src blob: (Monaco),
+    // img-src https: (remote preview images, MM-03).
+    expect(directive('style-src')).toBe("'self' 'unsafe-inline'")
+    expect(directive('worker-src')).toBe("'self' blob:")
 
     expect(response.headers()['x-powered-by']).toBeUndefined()
   })
