@@ -1,6 +1,6 @@
 // MM-04: export-all / import round trip.
 import { describe, expect, it } from "vitest";
-import { buildBackupZip, parseBackupZip, type ManifestEntry } from "./backup";
+import { buildBackupZip, parseBackupZip, readImportFiles, type ManifestEntry } from "./backup";
 import type { Document } from "@/stores/useDocumentsStore";
 
 function doc(partial: Partial<Document>): Document {
@@ -99,5 +99,21 @@ describe("MM-04: backup round trip", () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0].title).toBe("recoverable");
     expect(parsed[0].content).toContain("# Still here");
+  });
+
+  it("rejects a zip whose entries decompress past the import limit (zip bomb)", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    // 60 MB of highly compressible text: a ~60 KB entry that used to be
+    // fully inflated into tab memory with no cap.
+    zip.file("bomb.md", "A".repeat(60 * 1024 * 1024));
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    await expect(parseBackupZip(blob)).rejects.toThrow(/too large/i);
+  });
+
+  it("rejects a loose .md file larger than the import limit", async () => {
+    const file = new File(["B".repeat(51 * 1024 * 1024)], "big.md", { type: "text/markdown" });
+    await expect(readImportFiles([file])).rejects.toThrow(/too large/i);
   });
 });
