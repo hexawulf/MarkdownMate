@@ -126,6 +126,7 @@ Configuration is small. Copy `.env.example` to `.env` if you want to change it (
 | `npm run test:coverage` | Run the tests with V8 coverage                            |
 | `npm run test:e2e`      | Playwright browser smoke test against the production build |
 | `npm run test:e2e:live` | Run only the read-only `@live` tests against markdownmate.org |
+| `npm run test:idb-upgrade` | IndexedDB upgrade-safety check: builds old/new dists, proves the DB stays at version 2 with every document intact (see `scripts/idb-upgrade-safety.mjs`; run during release verification) |
 | `npm run lint`          | ESLint                                                    |
 | `npm run lint:fix`      | ESLint with automatic fixes                               |
 | `npm run typecheck`     | TypeScript check (`tsc --noEmit`)                         |

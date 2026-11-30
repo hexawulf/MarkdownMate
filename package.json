@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:live": "MARKDOWNMATE_BASE_URL=https://markdownmate.org playwright test --grep @live"
+    "test:e2e:live": "MARKDOWNMATE_BASE_URL=https://markdownmate.org playwright test --grep @live",
+    "test:idb-upgrade": "node scripts/idb-upgrade-safety.mjs --old-dist dist-v3.5.2 --new-dist dist"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
