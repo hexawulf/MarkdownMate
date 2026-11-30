@@ -34,11 +34,20 @@ function resolvePort(): number {
   return port;
 }
 
+// Bind loopback by default: the documented deployment fronts this server with
+// a reverse proxy on the same host, and a direct connection to a non-loopback
+// interface would bypass the proxy's TLS and access logs for no benefit. Set
+// HOST (e.g. "0.0.0.0" or a LAN address) to serve on other interfaces.
+function resolveHost(): string {
+  return process.env.HOST || "127.0.0.1";
+}
+
 (async () => {
   const app = createApp({ onApiRequest: log });
   const isDevelopment = app.get("env") === "development";
   const port = resolvePort();
-  const server = app.listen(port);
+  const host = resolveHost();
+  const server = app.listen(port, host);
 
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
