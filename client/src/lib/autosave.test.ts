@@ -138,4 +138,30 @@ describe("createAutosaver", () => {
 
     expect(save).not.toHaveBeenCalled();
   });
+
+  it("hasPending stays true while a save is in flight (cross-tab window)", async () => {
+    // A broadcast arriving while a write is in flight used to see
+    // hasPending() === false, adopt the other tab's version, and then have it
+    // clobbered by the completing write — no MM-02 banner.
+    let resolveSave: () => void = () => {};
+    const save = vi.fn<(id: string, content: string) => Promise<void>>().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const autosaver = createAutosaver({ save, debounceMs: 500 });
+
+    autosaver.open("a", "hello");
+    autosaver.change("hello world");
+    const flushPromise = autosaver.flush();
+
+    // Write started, not yet settled: this is exactly the window a
+    // BroadcastChannel message lands in.
+    expect(autosaver.hasPending()).toBe(true);
+
+    resolveSave();
+    await flushPromise;
+    expect(autosaver.hasPending()).toBe(false);
+  });
 });

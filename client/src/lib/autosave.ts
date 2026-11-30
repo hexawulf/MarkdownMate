@@ -27,7 +27,11 @@ export interface Autosaver {
   change: (content: string) => void;
   /** Write the pending edit now, if there is one. */
   flush: () => Promise<void>;
-  /** True while an edit is waiting for the debounce timer. */
+  /**
+   * True while an edit is waiting for the debounce timer OR while a write is
+   * still in flight. Callers use this to decide whether the open document has
+   * unsaved local state (e.g. before adopting another tab's version).
+   */
   hasPending: () => boolean;
 }
 
@@ -40,6 +44,13 @@ export function createAutosaver({
   let documentId: string | null = null;
   let storedContent = '';
   let pendingContent: string | null = null;
+  // True from the moment a write starts until it settles. While `flush()`
+  // awaits `save`, `pendingContent` is already null; without this flag,
+  // `hasPending()` was false in that window, so a cross-tab broadcast was
+  // adopted and then silently clobbered by the completing write (no MM-02
+  // banner). Keeping the flag makes the caller treat an in-flight write the
+  // same as a pending one.
+  let saving = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const clearTimer = () => {
@@ -56,6 +67,7 @@ export function createAutosaver({
     const id = documentId;
     const content = pendingContent;
     pendingContent = null;
+    saving = true;
 
     try {
       await save(id, content);
@@ -67,6 +79,8 @@ export function createAutosaver({
       }
       onError?.(error, id);
       return;
+    } finally {
+      saving = false;
     }
 
     if (documentId === id) {
@@ -106,6 +120,6 @@ export function createAutosaver({
     open,
     change,
     flush,
-    hasPending: () => pendingContent !== null,
+    hasPending: () => pendingContent !== null || saving,
   };
 }
