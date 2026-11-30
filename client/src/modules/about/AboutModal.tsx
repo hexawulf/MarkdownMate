@@ -145,7 +145,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           <section>
             <h3 className="font-semibold mb-2">Hosting & Privacy</h3>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Self-hosted on Raspberry Pi (piapps). All document processing happens locally in your browser. 
+              Self-hosted on a Raspberry Pi. All document processing happens locally in your browser.
               No analytics and no data collection. The only outbound requests are remote images
               you reference in your Markdown, which load over HTTPS from their hosts.
             </p>

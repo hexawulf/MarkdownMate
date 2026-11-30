@@ -187,7 +187,7 @@ scripts/                 Build helpers and performance measurements
 
 ## Deployment
 
-MarkdownMate runs on piapps under pm2, behind nginx with TLS.
+MarkdownMate runs under pm2, behind nginx with TLS.
 
 ```bash
 git pull --ff-only origin main
