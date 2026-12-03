@@ -158,6 +158,22 @@ describe("crawl files shipped with the client", () => {
   });
 });
 
+describe("homepage structured data and static intro", () => {
+  const html = fs.readFileSync(path.resolve(__dirname, "..", "client", "index.html"), "utf-8");
+
+  it("declares the app name and its alternate spelling in JSON-LD", () => {
+    const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    expect(match).not.toBeNull();
+    const data = JSON.parse(match![1]);
+    expect(data.name).toBe("MarkdownMate");
+    expect(data.alternateName).toBe("Markdown Mate");
+  });
+
+  it("ships a static h1 and intro text inside the root element", () => {
+    expect(html).toMatch(/<div id="root">[\s\S]*<h1>MarkdownMate[^<]*<\/h1>[\s\S]*<\/div>\s*<script type="module"/);
+  });
+});
+
 describe("client routes", () => {
   it("match the routes declared in client/src/App.tsx", () => {
     const appSource = fs.readFileSync(
