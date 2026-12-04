@@ -123,7 +123,6 @@ interface DocumentsState {
   documents: Document[];
   trash: Document[];
   currentDocument: Document | null;
-  isLoading: boolean;
   hasLoadedInitialDocuments: boolean;
   // True while the IndexedDB upgrade waits for another (older) tab to close.
   dbBlocked: boolean;
@@ -151,12 +150,10 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
   documents: [],
   trash: [],
   currentDocument: null,
-  isLoading: false,
   hasLoadedInitialDocuments: false,
   dbBlocked: false,
 
   loadDocuments: async () => {
-    set({ isLoading: true });
     try {
       const db = await getDB();
       if (get().dbBlocked) set({ dbBlocked: false });
@@ -182,10 +179,10 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       const trash = remaining
         .filter((doc) => doc.isDeleted)
         .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
-      set({ documents: activeDocs, trash, isLoading: false, hasLoadedInitialDocuments: true });
+      set({ documents: activeDocs, trash, hasLoadedInitialDocuments: true });
     } catch (error) {
       console.error('Failed to load documents:', error);
-      set({ isLoading: false, hasLoadedInitialDocuments: true });
+      set({ hasLoadedInitialDocuments: true });
     }
   },
 
