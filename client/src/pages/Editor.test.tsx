@@ -35,7 +35,6 @@ async function reset() {
     documents: [],
     trash: [],
     currentDocument: null,
-    isLoading: false,
     hasLoadedInitialDocuments: false,
   });
 }

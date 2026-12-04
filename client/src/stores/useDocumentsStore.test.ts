@@ -13,7 +13,6 @@ async function resetDbAndStore() {
     documents: [],
     trash: [],
     currentDocument: null,
-    isLoading: false,
     hasLoadedInitialDocuments: false,
   });
 }

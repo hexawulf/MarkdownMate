@@ -15,7 +15,6 @@ async function resetFactory() {
     documents: [],
     trash: [],
     currentDocument: null,
-    isLoading: false,
     hasLoadedInitialDocuments: false,
     dbBlocked: false,
   });
