@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Raise the `monaco-editor` → `dompurify` override from 3.4.18 to 3.5.1 (GHSA-hrxw-jjj6-2g2j, high). This turns the CI `npm audit --audit-level=high` gate green again.
+
 ## [4.0.0] - 2026-11-30
 
 ### Added
