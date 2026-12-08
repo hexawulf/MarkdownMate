@@ -27,6 +27,8 @@ beforeAll(async () => {
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://markdownmate.org/</loc>\n  </url>\n</urlset>\n',
   );
 
+  fs.copyFileSync(path.resolve(__dirname, "..", "client", "public", "llms.txt"), path.join(publicDir, "llms.txt"));
+
   const app = createApp();
   serveStatic(app, publicDir);
   attachErrorHandler(app);
@@ -73,6 +75,11 @@ describe("production static server", () => {
     const robots = await fetch(`${baseUrl}/robots.txt`);
     expect(robots.status).toBe(200);
     expect(robots.headers.get("content-type")).toContain("text/plain");
+
+    const llms = await fetch(`${baseUrl}/llms.txt`);
+    expect(llms.status).toBe(200);
+    expect(llms.headers.get("content-type")).toContain("text/plain");
+    expect(await llms.text()).not.toContain('id="root"');
 
     // A missing sitemap used to fall through to the SPA shell (404 HTML).
     const sitemap = await fetch(`${baseUrl}/sitemap.xml`);
@@ -147,6 +154,13 @@ describe("crawl files shipped with the client", () => {
   it("points robots.txt at that sitemap", () => {
     const robots = fs.readFileSync(path.join(publicDir, "robots.txt"), "utf-8");
     expect(robots).toContain("Sitemap: https://markdownmate.org/sitemap.xml");
+  });
+
+  it("ships an llms.txt summary with absolute links", () => {
+    const llms = fs.readFileSync(path.join(publicDir, "llms.txt"), "utf-8");
+    expect(llms.startsWith("# MarkdownMate\n\n> ")).toBe(true);
+    expect(llms).toContain("](https://markdownmate.org/)");
+    expect(llms).not.toMatch(/\]\((?!https:\/\/)/);
   });
 
   it("keeps the homepage description and adds a canonical link", () => {
