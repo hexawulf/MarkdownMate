@@ -1,6 +1,6 @@
 # AGENTS.md - Client
 
-The React 18 + TypeScript + Vite single-page app. **Local-first**: documents are
+The React 19 + TypeScript + Vite single-page app. **Local-first**: documents are
 stored in the browser's IndexedDB; there is no server API for documents, no auth
 and no WebSockets.
 

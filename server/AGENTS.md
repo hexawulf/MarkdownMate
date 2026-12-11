@@ -20,8 +20,8 @@ server/
   app.ts            # createApp(): helmet CSP, optional /api request log, GET /api/health;
                     # attachErrorHandler()
   static.ts         # serveStatic(): production static files + SPA fallback + 404s
-  vite.ts           # setupVite(): dev-only Vite middleware; log()
-  index.ts          # wires dev vs prod, then listens (PORT, default 5004)
+  vite.ts           # setupVite(): dev-only Vite middleware
+  index.ts          # wires dev vs prod, then listens (PORT, default 5004); log()
   src/logger/       # Winston logger; path from LOG_FILE (default ~/logs/markdownmate.log)
 ```
 
