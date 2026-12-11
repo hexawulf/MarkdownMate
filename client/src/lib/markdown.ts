@@ -140,11 +140,9 @@ export function extractPlainText(markdown: string): string {
 /**
  * Count words and characters in markdown
  */
-export function countMarkdown(markdown: string): { words: number; characters: number; charactersNoSpaces: number } {
+export function countMarkdown(markdown: string): { words: number; characters: number } {
   const text = extractPlainText(markdown);
   const words = text.length > 0 ? text.split(/\s+/).length : 0;
   const characters = markdown.length;
-  const charactersNoSpaces = markdown.replace(/\s/g, '').length;
-  
-  return { words, characters, charactersNoSpaces };
+  return { words, characters };
 }

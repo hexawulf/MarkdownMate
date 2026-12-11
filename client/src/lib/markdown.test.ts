@@ -42,14 +42,13 @@ describe("extractPlainText", () => {
 
 describe("countMarkdown", () => {
   it("returns zero words for an empty document", () => {
-    expect(countMarkdown("")).toEqual({ words: 0, characters: 0, charactersNoSpaces: 0 });
+    expect(countMarkdown("")).toEqual({ words: 0, characters: 0 });
   });
 
   it("counts words from plain text and characters from the raw source", () => {
     expect(countMarkdown("# Hello world")).toEqual({
       words: 2,
       characters: 13,
-      charactersNoSpaces: 11,
     });
   });
 });
