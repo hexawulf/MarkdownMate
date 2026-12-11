@@ -6,7 +6,7 @@
 live preview. There is no account system, no collaboration and no database.
 
 - **Type**: Static client served by a tiny Express static server.
-- **Stack**: React 18 + TypeScript + Vite + Tailwind + shadcn/ui + Monaco +
+- **Stack**: React 19 + TypeScript + Vite + Tailwind 4 + shadcn/ui + Monaco +
   unified/remark/rehype (KaTeX, Prism). State lives in a Zustand store backed by
   the browser's **IndexedDB** (via `idb`). No PostgreSQL, Firebase or WebSockets.
 - **Structure**: `client/` (the app), `server/` (static server + health check),
