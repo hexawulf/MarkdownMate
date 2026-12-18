@@ -29,6 +29,12 @@ describe("safeFileName", () => {
   it("caps very long titles", () => {
     expect(safeFileName("x".repeat(500)).length).toBe(120);
   });
+
+  it("does not leave a trailing dot, space or hyphen exposed by the 120-character cap", () => {
+    expect(safeFileName("a".repeat(119) + ". bbbb")).toBe("a".repeat(119));
+    expect(safeFileName("a".repeat(119) + " bbbb")).toBe("a".repeat(119));
+    expect(safeFileName("a".repeat(119) + "-bbb")).toBe("a".repeat(119));
+  });
 });
 
 describe("buildHtmlDocument", () => {

@@ -17,7 +17,8 @@ export function safeFileName(title: string): string {
     // Windows drops trailing dots and spaces; leading dots hide the file on Unix
     .replace(/^[.\s-]+|[.\s-]+$/g, '')
     .slice(0, 120)
-    .trim();
+    // The cap can cut right after a dot, space or hyphen, so strip the end again.
+    .replace(/[.\s-]+$/, '');
 
   if (!cleaned || RESERVED_NAMES.test(cleaned)) return FALLBACK_FILE_NAME;
   return cleaned;
