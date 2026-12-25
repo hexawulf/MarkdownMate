@@ -15,8 +15,8 @@ interface AboutModalProps {
   onClose: () => void;
 }
 
-const APP_VERSION = '4.0.0';
-const RELEASE_DATE = 'November 2026';
+const APP_VERSION = '4.0.1';
+const RELEASE_DATE = 'December 2026';
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -71,6 +71,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           <section>
             <h3 className="font-semibold mb-2">What&apos;s new in 4.0</h3>
             <ul className="text-sm text-muted-foreground space-y-1">
+              <li>• <strong>4.0.1</strong> — zip files made on a Mac import without extra junk documents, plus a security update for DOMPurify</li>
               <li>• <strong>React 19, Express 5, Tailwind 4</strong> — the whole stack on current majors</li>
               <li>• <strong>Security audit edition</strong> — every medium and low finding from a nine-layer audit is fixed; info items are recorded in the report</li>
               <li>• <strong>Attested releases</strong> — tag builds ship a signed tarball, SBOM and checksums</li>

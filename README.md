@@ -3,10 +3,10 @@
 **A fast, local-first Markdown editor with live preview. Your documents stay in your browser.**
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-4.0.0-blue" alt="v4.0.0" />
+  <img src="https://img.shields.io/badge/version-4.0.1-blue" alt="v4.0.1" />
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white" alt="Node 22+" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white" alt="Vite 8" />
   <a href="https://github.com/hexawulf/MarkdownMate/actions"><img src="https://github.com/hexawulf/MarkdownMate/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
@@ -234,7 +234,7 @@ Get a certificate with `sudo certbot --nginx -d markdown.example.com`.
 
 ## Tech stack
 
-- **Frontend:** React 19, TypeScript 5, Vite 8, Tailwind CSS 4, Radix UI (shadcn/ui style), Lucide icons, Wouter
+- **Frontend:** React 19, TypeScript 6, Vite 8, Tailwind CSS 4, Radix UI (shadcn/ui style), Lucide icons, Wouter
 - **Editor:** Monaco Editor (ESM build, local workers)
 - **State and storage:** Zustand, IndexedDB via `idb`, `BroadcastChannel` for tab sync
 - **Markdown:** unified, remark-parse, remark-gfm, remark-math, remark-rehype, rehype-katex, rehype-prism-plus, rehype-sanitize, rehype-stringify
@@ -248,6 +248,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 | Version   | Date       | Highlights                                                                                                                 |
 | --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [**4.0.1**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#401---2026-12-26) | 2026-12-26 | Fix: Mac zip files import without extra `._` documents; cleaner export file names; DOMPurify 3.5.1 (high advisory); helmet 9, TypeScript 6 |
 | [**4.0.0**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#400---2026-11-30) | 2026-11-30 | React 19, Express 5, Tailwind 4, security audit fixes, attested releases, IndexedDB upgrade-safety check |
 | **3.5.2** | 2026-11-29 | Fix: a deleted document no longer reappears in the list when its pending autosave runs |
 | **3.5.1** | 2026-11-23 | Teal favicons & accent palette, UI contrast/toolbar/mobile/print fixes, dead-code removal (-1,091 LOC), doc alignment |
