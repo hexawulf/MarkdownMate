@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-26
+
+No change to stored documents: the IndexedDB schema stays at version 2.
+
+### Fixed
+- Importing a zip that has no `manifest.json` at its top level, for example one made by macOS Finder, no longer adds a junk `._name` document for each file. Entries under `__MACOSX/` are skipped (#106).
+- An exported file name that is cut at 120 characters no longer ends in a dot, space or hyphen (#103).
+
+### Added
+- `/llms.txt`, a static intro for crawlers and slow loads, and structured data for search engines.
+
+### Changed
+- `helmet` 9 (the response headers are the same), TypeScript 6, ESLint 10, and routine updates of Radix UI, Zustand, Vite and the test tools.
+- Removed unused code: a store flag and a character count.
+
 ### Security
 - Raise the `monaco-editor` → `dompurify` override from 3.4.18 to 3.5.1 (GHSA-hrxw-jjj6-2g2j, high). This turns the CI `npm audit --audit-level=high` gate green again.
 
