@@ -161,7 +161,7 @@ export async function parseBackupZip(blob: Blob | ArrayBuffer): Promise<Imported
   }
 
   // No (valid) manifest: fall back to every .md file in the zip, titled by file name.
-  const mdFiles = zip.file(/\.md$/i);
+  const mdFiles = zip.file(/\.md$/i).filter((f) => !f.name.split('/').includes('__MACOSX'));
   let total = 0;
   for (const f of mdFiles) {
     total += zipEntryUncompressedSize(f);
