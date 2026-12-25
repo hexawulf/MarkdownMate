@@ -101,6 +101,17 @@ describe("MM-04: backup round trip", () => {
     expect(parsed[0].content).toContain("# Still here");
   });
 
+  it("skips macOS __MACOSX metadata when falling back to .md files", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("notes.md", "# Notes");
+    zip.file("__MACOSX/._notes.md", "AppleDouble metadata");
+    const blob = await zip.generateAsync({ type: "arraybuffer" });
+
+    const parsed = await parseBackupZip(blob);
+    expect(parsed).toEqual([{ title: "notes", content: "# Notes" }]);
+  });
+
   it("rejects a zip whose entries decompress past the import limit (zip bomb)", async () => {
     const JSZip = (await import("jszip")).default;
     const zip = new JSZip();
