@@ -114,3 +114,22 @@ describe("markdownToHtml", () => {
     expect(html).not.toContain("javascript:");
   });
 });
+
+// Footnote links must land on their targets. remark-rehype prefixes footnote
+// ids and links with "user-content-"; rehype-sanitize added the prefix to the
+// ids a second time (id="user-content-user-content-fn-x"), so no link jumped.
+describe("footnotes", () => {
+  it("every in-page link points at an element that exists", async () => {
+    const md = "Text[^x] and more[^long-note].\n\n[^x]: first note\n[^long-note]: second note\n";
+    for (const sourceLines of [false, true]) {
+      const html = await markdownToHtml(md, { sourceLines });
+      const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+      const targets = [...html.matchAll(/\shref="#([^"]+)"/g)].map((m) => m[1]);
+      expect(targets.length).toBe(4); // two references and two back-references
+      for (const target of targets) expect(ids, `#${target}`).toContain(target);
+      // Still one prefix on user-derived ids (DOM clobbering protection).
+      for (const id of ids) expect(id).not.toMatch(/^user-content-user-content-/);
+      expect(ids).toContain("user-content-fn-x");
+    }
+  });
+});

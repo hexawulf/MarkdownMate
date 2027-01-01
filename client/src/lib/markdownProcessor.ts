@@ -33,6 +33,39 @@ export const sanitizeSchema: SanitizeSchema = {
   },
 };
 
+/**
+ * remark-rehype gives footnote ids and their `#` links the prefix
+ * "user-content-"; rehype-sanitize then prefixes ids again (its DOM-clobbering
+ * guard) but never touches links, so no footnote link matched its target.
+ * remark-rehype now adds no prefix, the sanitizer adds it to the ids once,
+ * and this pass, run right after the sanitizer, adds it to the footnote links.
+ * Only links the footnote transform made are touched (they carry
+ * data-footnote-ref / data-footnote-backref, which the sanitizer keeps).
+ */
+const CLOBBER_PREFIX = defaultSchema.clobberPrefix ?? 'user-content-';
+
+interface HastLike {
+  type: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  children?: HastLike[];
+}
+
+export function rehypeFootnoteLinks() {
+  const walk = (node: HastLike) => {
+    if (node.type === 'element' && node.tagName === 'a' && node.properties) {
+      const props = node.properties;
+      const isFootnoteLink = props.dataFootnoteRef !== undefined || props.dataFootnoteBackref !== undefined;
+      const href = props.href;
+      if (isFootnoteLink && typeof href === 'string' && href.startsWith('#') && !href.startsWith(`#${CLOBBER_PREFIX}`)) {
+        props.href = `#${CLOBBER_PREFIX}${href.slice(1)}`;
+      }
+    }
+    for (const child of node.children ?? []) walk(child);
+  };
+  return (tree: HastLike) => walk(tree);
+}
+
 export interface MarkdownProcessorOptions {
   /**
    * Add `data-source-line` anchors to top-level blocks for sync scroll.
@@ -52,8 +85,10 @@ export function createMarkdownProcessor(options: MarkdownProcessorOptions = {}) 
     .use(remarkParse) // Parse markdown
     .use(remarkGfm) // Support GFM (tables, strikethrough, task lists, etc.)
     .use(remarkMath) // Support math notation
-    .use(remarkRehype, { allowDangerousHtml: false }) // Convert to HTML
-    .use(rehypeSanitize, sanitizeSchema); // Sanitize the user's content first
+    // No clobber prefix here: the sanitizer adds it (see rehypeFootnoteLinks).
+    .use(remarkRehype, { allowDangerousHtml: false, clobberPrefix: '' }) // Convert to HTML
+    .use(rehypeSanitize, sanitizeSchema) // Sanitize the user's content first
+    .use(rehypeFootnoteLinks); // Point footnote links at the prefixed ids
 
   if (options.sourceLines) {
     const store = createSourceLineStore();
