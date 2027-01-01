@@ -445,10 +445,11 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       const doc = await db.get('documents', id);
       if (!doc) throw new Error('Document not found');
 
+      const suffix = ' (Copy)';
       const duplicatedDoc: Document = {
         ...doc,
         id: crypto.randomUUID(),
-        title: `${doc.title} (Copy)`,
+        title: `${doc.title.slice(0, MAX_TITLE_LENGTH - suffix.length)}${suffix}`,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };

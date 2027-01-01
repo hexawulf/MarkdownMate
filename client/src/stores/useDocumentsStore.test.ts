@@ -110,6 +110,18 @@ describe("INJECTION-004: titles are capped", () => {
     const stored = await useDocumentsStore.getState().getDocument(doc.id);
     expect(stored?.title).toHaveLength(MAX_TITLE_LENGTH);
   });
+
+  it("caps duplicated titles and keeps the copy suffix", async () => {
+    const store = useDocumentsStore.getState();
+    const short = await store.createDocument("Notes", "body");
+    expect((await store.duplicateDocument(short.id)).title).toBe("Notes (Copy)");
+
+    const long = await store.createDocument("t".repeat(MAX_TITLE_LENGTH), "body");
+    const copy = await store.duplicateDocument(long.id);
+    const expected = "t".repeat(MAX_TITLE_LENGTH - " (Copy)".length) + " (Copy)";
+    expect(copy.title).toBe(expected);
+    expect((await store.getDocument(copy.id))?.title).toBe(expected);
+  });
 });
 
 // INJECTION-005 / LOGIC-001: an import adds all documents in one transaction
