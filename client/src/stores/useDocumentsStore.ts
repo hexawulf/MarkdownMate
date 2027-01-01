@@ -37,6 +37,25 @@ export const DB_VERSION = 2;
 export const MAX_TITLE_LENGTH = 200;
 const capTitle = (title: string) => title.slice(0, MAX_TITLE_LENGTH);
 
+/**
+ * Thrown by updateDocument() when the stored document changed since the
+ * caller last saw it (another tab wrote in between). LOGIC-002.
+ */
+export class DocumentConflictError extends Error {
+  constructor(public readonly storedUpdatedAt: number) {
+    super('Document changed in another tab');
+    this.name = 'DocumentConflictError';
+  }
+}
+
+export interface UpdateOptions {
+  /**
+   * Write only if the stored document's updatedAt is still this value. The
+   * check and the write happen in the same readwrite transaction.
+   */
+  expectedUpdatedAt?: number;
+}
+
 // Soft-deleted documents older than this are purged on load (MM-05).
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -142,7 +161,7 @@ interface DocumentsState {
   createDocument: (title: string, content?: string) => Promise<Document>;
   /** Add imported documents in one transaction, without opening any of them. */
   importDocuments: (items: ReadonlyArray<{ title: string; content: string }>) => Promise<Document[]>;
-  updateDocument: (id: string, updates: Partial<Document>) => Promise<void>;
+  updateDocument: (id: string, updates: Partial<Document>, options?: UpdateOptions) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   softDeleteDocument: (id: string) => Promise<void>;
   restoreDocument: (id: string) => Promise<void>;
@@ -276,7 +295,7 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
     }
   },
 
-  updateDocument: async (id: string, updates: Partial<Document>) => {
+  updateDocument: async (id: string, updates: Partial<Document>, options: UpdateOptions = {}) => {
     try {
       const db = await getDB();
       // MM-02: read, merge and write in one readwrite transaction so a
@@ -286,6 +305,10 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       if (!doc) {
         await tx.done;
         throw new Error('Document not found');
+      }
+      if (options.expectedUpdatedAt !== undefined && doc.updatedAt !== options.expectedUpdatedAt) {
+        await tx.done;
+        throw new DocumentConflictError(doc.updatedAt);
       }
       const updatedDoc = {
         ...doc,
@@ -308,7 +331,8 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       });
       broadcast({ type: 'updated', id, updatedAt: updatedDoc.updatedAt });
     } catch (error) {
-      console.error('Failed to update document:', error);
+      // A conflict is an expected outcome the caller handles, not a failure.
+      if (!(error instanceof DocumentConflictError)) console.error('Failed to update document:', error);
       throw error;
     }
   },

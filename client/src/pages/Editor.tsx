@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useDocumentsStore, type Document } from '@/stores/useDocumentsStore';
-import { BROADCAST_NAME, TAB_ID, type DocBroadcast } from '@/stores/useDocumentsStore';
+import {
+  BROADCAST_NAME,
+  DocumentConflictError,
+  TAB_ID,
+  useDocumentsStore,
+  type DocBroadcast,
+  type Document,
+} from '@/stores/useDocumentsStore';
+import { isDocumentGone } from '@/lib/autosave';
 import { DocumentsSidebar } from '@/components/DocumentsSidebar';
 import { SplitView, type ViewMode } from '@/modules/editor/SplitView';
 import { StatusBar } from '@/modules/editor/StatusBar';
@@ -54,7 +61,7 @@ function writeSyncScroll(value: boolean): void {
 }
 
 export default function Editor() {
-  const { documents, loadDocuments, createDocument, importDocuments, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
+  const { documents, loadDocuments, createDocument, importDocuments, restoreDocument, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
   const [content, setContent] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'editor' : 'split',
@@ -76,6 +83,9 @@ export default function Editor() {
   // MM-02: set when another tab changed the open document while this tab has an
   // unsaved edit. Autosave is paused until the user chooses.
   const [externalChange, setExternalChange] = useState(false);
+  // LOGIC-003: set when another tab moved the open document to the trash or
+  // deleted it. Nothing is written until the user picks what to do.
+  const [openDocRemoved, setOpenDocRemoved] = useState<'trashed' | 'deleted' | null>(null);
   
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
@@ -84,6 +94,9 @@ export default function Editor() {
     // MM-07: selecting the document that is already open is a no-op, so a
     // pending (debounced) edit is not clobbered by resetting to stored text.
     if (currentDocument?.id === doc.id) return;
+    // Both banners are about the document being left.
+    setExternalChange(false);
+    setOpenDocRemoved(null);
     setCurrentDocument(doc);
     setContent(doc.content);
     setLastSaved(doc.updatedAt);
@@ -142,12 +155,13 @@ export default function Editor() {
     }
   }, [content, currentDocument]);
 
-  // Autosave. Paused while an external change is pending the user's decision.
-  const { saveNow, hasPending } = useAutosave({
+  // Autosave. Held (nothing written, edits kept) while an external change or a
+  // removed document waits for the user's decision (LOGIC-002, LOGIC-003).
+  const { saveNow, hasPending, discardPending } = useAutosave({
     documentId: currentDocument?.id || null,
     storedContent: currentDocument?.content ?? '',
-    content: externalChange ? (currentDocument?.content ?? '') : content,
-    paused: externalChange,
+    content,
+    paused: externalChange || openDocRemoved !== null,
     onSave: () => {
       setLastSaved(Date.now());
       setHasUnsavedChanges(false);
@@ -155,7 +169,18 @@ export default function Editor() {
     // A failed write (quota exceeded, storage blocked) used to be a console
     // error only; the user could close the tab and lose everything since the
     // last successful write. The edit stays pending and is retried either way.
-    onError: () => {
+    onError: (error, id) => {
+      if (id !== currentDocument?.id) {
+        // A retried write of a document that is no longer open.
+        if (isDocumentGone(error)) return;
+      } else if (error instanceof DocumentConflictError) {
+        // Another tab wrote this document after this tab last saw it.
+        setExternalChange(true);
+        return;
+      } else if (isDocumentGone(error)) {
+        setOpenDocRemoved('deleted');
+        return;
+      }
       toast({
         title: 'Could not save your change',
         description:
@@ -193,16 +218,32 @@ export default function Editor() {
 
       const openId = currentDocument?.id;
       if (!openId || msg.id !== openId) return;
-      if (msg.type === 'deleted') return; // handled by the empty-state flow
+      // The open document was deleted (or the trash emptied) elsewhere.
+      if (msg.type === 'deleted') {
+        setOpenDocRemoved('deleted');
+        return;
+      }
       if (msg.updatedAt <= (currentDocument?.updatedAt ?? 0)) return;
 
+      const fresh = await getDocument(openId);
+      if (!fresh) {
+        setOpenDocRemoved('deleted');
+        return;
+      }
+      // Moved to the trash elsewhere: do not keep editing a trashed record
+      // without a word (LOGIC-003).
+      if (fresh.isDeleted) {
+        setOpenDocRemoved('trashed');
+        return;
+      }
       if (hasPending()) {
         setExternalChange(true);
         return;
       }
-      // No local edit pending: adopt the other tab's version.
-      const fresh = await getDocument(openId);
-      if (fresh) {
+      // No local edit pending: adopt the other tab's version. Tell autosave
+      // that this text is what is stored, so it is not written back.
+      {
+        discardPending(fresh.content);
         setCurrentDocument(fresh);
         setContent(fresh.content);
         setLastSaved(fresh.updatedAt);
@@ -214,24 +255,66 @@ export default function Editor() {
       ch.removeEventListener('message', onMessage);
       ch.close();
     };
-  }, [currentDocument, getDocument, hasPending, setCurrentDocument, loadDocuments]);
+  }, [currentDocument, getDocument, hasPending, discardPending, setCurrentDocument, loadDocuments]);
 
   const handleReloadExternal = useCallback(async () => {
     if (!currentDocument) return;
     const fresh = await getDocument(currentDocument.id);
     if (fresh) {
+      // Drop this tab's held edit; the stored text is the other tab's.
+      discardPending(fresh.content);
       setCurrentDocument(fresh);
       setContent(fresh.content);
       setLastSaved(fresh.updatedAt);
       setHasUnsavedChanges(false);
     }
     setExternalChange(false);
+  }, [currentDocument, getDocument, setCurrentDocument, discardPending]);
+
+  const handleKeepMine = useCallback(async () => {
+    if (!currentDocument) return;
+    // Write this tab's text over the other one. Take the stored updatedAt as
+    // seen, so the compare-and-set in the write accepts it.
+    const fresh = await getDocument(currentDocument.id);
+    if (fresh) setCurrentDocument(fresh);
+    setExternalChange(false);
   }, [currentDocument, getDocument, setCurrentDocument]);
 
-  const handleKeepMine = useCallback(() => {
-    // Resume autosave; the next change writes this tab's content over the other.
-    setExternalChange(false);
-  }, []);
+  // LOGIC-003: what to do with a document another tab removed.
+  const handleRestoreRemoved = useCallback(async () => {
+    if (!currentDocument) return;
+    try {
+      await restoreDocument(currentDocument.id);
+      const fresh = await getDocument(currentDocument.id);
+      if (fresh) setCurrentDocument(fresh);
+      setOpenDocRemoved(null); // autosave resumes and writes this tab's text
+    } catch {
+      setOpenDocRemoved('deleted');
+    }
+  }, [currentDocument, restoreDocument, getDocument, setCurrentDocument]);
+
+  const handleSaveRemovedAsNew = useCallback(async () => {
+    if (!currentDocument) return;
+    try {
+      const copy = await createDocument(currentDocument.title, content);
+      // The text now lives in the copy; never write it into the removed record.
+      discardPending(currentDocument.content);
+      handleSelectDocument(copy);
+    } catch {
+      toast({
+        title: 'Could not save a copy',
+        description: 'Browser storage may be full. Copy your text somewhere safe before closing this tab.',
+        variant: 'destructive',
+      });
+    }
+  }, [currentDocument, content, createDocument, discardPending, handleSelectDocument, toast]);
+
+  const handleCloseRemoved = useCallback(() => {
+    if (!currentDocument) return;
+    discardPending(currentDocument.content);
+    setOpenDocRemoved(null);
+    setCurrentDocument(null);
+  }, [currentDocument, discardPending, setCurrentDocument]);
 
   const handleContentChange = useCallback((newContent: string) => {
     setContent(newContent);
@@ -579,7 +662,33 @@ export default function Editor() {
         </div>
 
         <div className="flex-1 flex flex-col min-w-0 print:block print:h-auto">
-          {externalChange && (
+          {openDocRemoved && (
+            <div
+              role="alert"
+              className="no-print print:hidden flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100 text-sm"
+            >
+              <span>
+                {openDocRemoved === 'trashed'
+                  ? 'This document was moved to the trash in another tab.'
+                  : 'This document was deleted in another tab.'}{' '}
+                Your text here is not saved until you choose.
+              </span>
+              <span className="flex gap-2">
+                {openDocRemoved === 'trashed' && (
+                  <Button size="sm" variant="outline" onClick={handleRestoreRemoved}>
+                    Restore
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={handleSaveRemovedAsNew}>
+                  Save as new document
+                </Button>
+                <Button size="sm" variant="ghost" onClick={handleCloseRemoved}>
+                  Close
+                </Button>
+              </span>
+            </div>
+          )}
+          {externalChange && !openDocRemoved && (
             <div className="no-print print:hidden flex items-center justify-between gap-2 px-4 py-2 border-b bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100 text-sm">
               <span>Changed in another tab.</span>
               <span className="flex gap-2">
