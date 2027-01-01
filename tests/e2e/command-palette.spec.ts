@@ -99,8 +99,17 @@ test('at 390 px the header opens the palette and the page does not scroll sidewa
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
   await button.click()
   await expect(palette(page)).toBeVisible()
-  const pbox = await palette(page).boundingBox()
-  expect(pbox && pbox.x >= 0 && pbox.x + pbox.width <= 390, 'palette inside the viewport').toBe(true)
+  // The dialog slides and zooms in; judge where it comes to rest, not a
+  // frame of the open animation (CI runners catch it mid-flight).
+  await expect
+    .poll(
+      async () => {
+        const pbox = await palette(page).boundingBox()
+        return !!pbox && pbox.x >= 0 && pbox.x + pbox.width <= 390
+      },
+      { message: 'palette inside the viewport once open', timeout: 3_000 },
+    )
+    .toBe(true)
   await ctx.close()
 })
 
