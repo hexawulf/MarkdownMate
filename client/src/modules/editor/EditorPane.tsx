@@ -2,6 +2,7 @@ import { Editor, loader } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/useTheme';
 import type { editor } from 'monaco-editor';
 import * as monaco from 'monaco-editor';
+import { useRef } from 'react';
 
 // Import worker configuration (must be before Monaco initialization)
 import '../../monaco-workers';
@@ -115,6 +116,11 @@ interface EditorPaneProps {
   onCursorChange?: (line: number, column: number) => void;
   /** Called with the selected text whenever the selection changes ('' when empty). */
   onSelectionChange?: (selectedText: string) => void;
+  /**
+   * Ctrl/Cmd+K inside the editor. Monaco treats Ctrl+K as the start of its own
+   * key chords and swallows it, so the page-level shortcut never sees it.
+   */
+  onCommandPalette?: () => void;
   /** Called once Monaco has mounted, with the editor instance (for sync scroll). */
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
   fontSize?: number;
@@ -128,6 +134,7 @@ export function EditorPane({
   onChange, 
   onCursorChange,
   onSelectionChange,
+  onCommandPalette,
   onEditorReady,
   fontSize = 14,
   wordWrap = true,
@@ -135,8 +142,13 @@ export function EditorPane({
   minimap = false,
 }: EditorPaneProps) {
   const { theme } = useTheme();
+  // Monaco keeps the command from mount; read the latest callback at run time.
+  const paletteRef = useRef(onCommandPalette);
+  paletteRef.current = onCommandPalette;
+
   const handleEditorDidMount = (editor: editor.IStandaloneCodeEditor) => {
     onEditorReady?.(editor);
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, () => paletteRef.current?.());
 
     // Track cursor position
     editor.onDidChangeCursorPosition((e) => {

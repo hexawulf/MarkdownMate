@@ -25,6 +25,7 @@ interface SplitViewProps {
   viewMode: ViewMode;
   onCursorChange?: (line: number, column: number) => void;
   onSelectionChange?: (selectedText: string) => void;
+  onCommandPalette?: () => void;
   fontSize?: number;
   wordWrap?: boolean;
   lineNumbers?: boolean;
@@ -38,6 +39,7 @@ export function SplitView({
   viewMode,
   onCursorChange,
   onSelectionChange,
+  onCommandPalette,
   fontSize = 14,
   wordWrap = true,
   lineNumbers = true,
@@ -67,6 +69,7 @@ export function SplitView({
         onChange={onChange}
         onCursorChange={onCursorChange}
         onSelectionChange={onSelectionChange}
+        onCommandPalette={onCommandPalette}
         onEditorReady={setEditorInstance}
         fontSize={fontSize}
         wordWrap={wordWrap}

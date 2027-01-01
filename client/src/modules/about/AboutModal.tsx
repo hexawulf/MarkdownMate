@@ -126,7 +126,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           {/* Keyboard Shortcuts */}
           <section>
             <h3 className="font-semibold mb-3">Keyboard Shortcuts</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
               <div className="flex justify-between items-center gap-2">
                 <span className="text-muted-foreground">Save</span>
                 <kbd className="px-2 py-1 text-xs bg-muted rounded">Ctrl+S</kbd>
@@ -138,6 +138,10 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               <div className="flex justify-between items-center gap-2">
                 <span className="text-muted-foreground">Help</span>
                 <kbd className="px-2 py-1 text-xs bg-muted rounded">Ctrl+/</kbd>
+              </div>
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-muted-foreground">Command palette</span>
+                <kbd className="px-2 py-1 text-xs bg-muted rounded">Ctrl+K</kbd>
               </div>
             </div>
           </section>

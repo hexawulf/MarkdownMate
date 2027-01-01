@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import type { PaletteCommand } from '@/components/CommandPalette';
 import {
   BROADCAST_NAME,
   DocumentConflictError,
@@ -33,12 +34,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft } from 'lucide-react';
+import { Command, Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
 import { AboutModal } from '@/modules/about';
 import { SettingsDialog } from '@/modules/settings/SettingsDialog';
 import { DEFAULT_SETTINGS, readSettings, writeSetting, type EditorSettings } from '@/lib/settings';
+
+// The palette is only needed once someone opens it (Ctrl/Cmd+K or the header
+// button), so it is its own chunk.
+const CommandPalette = lazy(() => import('@/components/CommandPalette'));
 
 export default function Editor() {
   const { documents, loadDocuments, createDocument, importDocuments, restoreDocument, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
@@ -57,6 +62,13 @@ export default function Editor() {
   // Editor settings, remembered per browser (lib/settings.ts).
   const [settings, setSettings] = useState<EditorSettings>(readSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Mount the lazy palette on first use only, then keep it mounted.
+  const [paletteLoaded, setPaletteLoaded] = useState(false);
+  const openPalette = useCallback(() => {
+    setPaletteLoaded(true);
+    setPaletteOpen(true);
+  }, []);
   const handleSettingChange = useCallback(<K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
     writeSetting(key, value);
@@ -400,7 +412,56 @@ export default function Editor() {
     onSave: saveNow,
     onExport: handleExportMarkdown,
     onHelp: () => setHelpDialogOpen(true),
+    onCommandPalette: openPalette,
   });
+
+  const updateDocument = useDocumentsStore((state) => state.updateDocument);
+  const duplicateDocument = useDocumentsStore((state) => state.duplicateDocument);
+  const shortcutFor = (key: string) => {
+    const sc = shortcuts.find((s) => s.key === key);
+    return sc ? formatShortcut(sc) : undefined;
+  };
+  const paletteCommands: PaletteCommand[] = [
+    { id: 'new', label: 'New document', keywords: 'create add', run: () => void handleCreateDocument() },
+    {
+      id: 'duplicate',
+      label: 'Duplicate document',
+      keywords: 'copy',
+      run: async () => {
+        if (!currentDocument) return;
+        try {
+          // Flush the pending edit first so the copy includes it.
+          await saveNow();
+          handleSelectDocument(await duplicateDocument(currentDocument.id));
+        } catch {
+          toast({ title: 'Could not duplicate document', description: 'Please try again.', variant: 'destructive' });
+        }
+      },
+    },
+    { id: 'export-md', label: 'Export as Markdown (.md)', hint: shortcutFor('e'), keywords: 'download save file', run: handleExportMarkdown },
+    { id: 'export-html', label: 'Export as HTML', keywords: 'download', run: () => void handleExportHtml() },
+    { id: 'print', label: 'Print to PDF', keywords: 'pdf', run: handleExportPdf },
+    { id: 'export-all', label: 'Export all (.zip backup)', keywords: 'backup download', run: () => void handleExportAll() },
+    { id: 'import', label: 'Import (.md or .zip)', keywords: 'restore upload open', run: handleImportClick },
+    { id: 'theme', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'theme dark light mode', run: toggleTheme },
+    { id: 'view-editor', label: 'View: Editor only', keywords: 'mode', run: () => setViewMode('editor') },
+    { id: 'view-split', label: 'View: Split', keywords: 'mode side by side', run: () => setViewMode('split') },
+    { id: 'view-preview', label: 'View: Preview only', keywords: 'mode', run: () => setViewMode('preview') },
+    { id: 'settings', label: 'Settings', keywords: 'font wrap line numbers minimap preferences', run: () => setSettingsOpen(true) },
+    { id: 'help', label: 'Keyboard shortcuts', hint: shortcutFor('/'), keywords: 'help keys', run: () => setHelpDialogOpen(true) },
+    { id: 'about', label: 'About MarkdownMate', keywords: 'version', run: () => setAboutDialogOpen(true) },
+  ];
+  const handlePaletteRename = useCallback(
+    async (title: string) => {
+      if (!currentDocument) return;
+      try {
+        await updateDocument(currentDocument.id, { title });
+      } catch {
+        toast({ title: 'Could not rename document', description: 'Please try again.', variant: 'destructive' });
+      }
+    },
+    [currentDocument, updateDocument, toast],
+  );
 
   useKeyboardShortcuts({ shortcuts });
 
@@ -463,6 +524,18 @@ export default function Editor() {
         <ViewModeSwitcher viewMode={viewMode} onChange={setViewMode} className="hidden md:inline-flex" />
 
         <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+            onClick={openPalette}
+            aria-label="Command palette"
+            aria-haspopup="dialog"
+            title={`Command palette (${shortcutFor('k')})`}
+          >
+            <Command className="h-4 w-4" />
+          </Button>
+
           <Button
             variant="ghost"
             size="sm"
@@ -627,6 +700,7 @@ export default function Editor() {
             viewMode={viewMode}
             onCursorChange={(line, column) => setCursorPosition({ line, column })}
             onSelectionChange={setSelectedText}
+            onCommandPalette={openPalette}
             fontSize={settings.fontSize}
             wordWrap={settings.wordWrap}
             lineNumbers={settings.lineNumbers}
@@ -677,6 +751,24 @@ export default function Editor() {
         theme={theme}
         onThemeChange={setTheme}
       />
+
+      {paletteLoaded && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onOpenChange={setPaletteOpen}
+            documents={documents}
+            currentDocumentId={currentDocument.id}
+            onSelectDocument={(doc) => {
+              handleSelectDocument(doc);
+              setSidebarOpen(false);
+            }}
+            commands={paletteCommands}
+            currentTitle={currentDocument.title}
+            onRename={handlePaletteRename}
+          />
+        </Suspense>
+      )}
 
       {/* About modal */}
       <AboutModal open={aboutDialogOpen} onClose={() => setAboutDialogOpen(false)} />
