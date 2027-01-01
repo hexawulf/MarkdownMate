@@ -19,15 +19,44 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
       id-token: write
       attestations: write
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history, so the step below can prove the tag is on main.
+          fetch-depth: 0
+
+      # CICD-002: a v* tag is only a release if it points at a commit on main
+      # whose CI `check` run passed. A tag pushed right after the merge waits
+      # for that run (up to 25 minutes) instead of racing it.
+      - name: Tag points at a CI-green commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --quiet origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "ERROR: $GITHUB_SHA is not on main; refusing to release it" >&2
+            exit 1
+          fi
+          for attempt in $(seq 1 50); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check" \
+              --jq '.check_runs | sort_by(.started_at) | last | (.conclusion // .status // "missing")')"
+            case "$state" in
+              success) echo "CI check passed for $GITHUB_SHA"; exit 0 ;;
+              queued|in_progress|pending|waiting|requested|missing|null)
+                echo "CI check is $state (attempt $attempt/50); waiting"; sleep 30 ;;
+              *) echo "ERROR: CI check for $GITHUB_SHA is $state" >&2; exit 1 ;;
+            esac
+          done
+          echo "ERROR: CI check for $GITHUB_SHA did not finish in time" >&2
+          exit 1
 
       # No dependency cache in the job that publishes (CICD-001): a cache
       # restored from another run is input this job cannot review, and

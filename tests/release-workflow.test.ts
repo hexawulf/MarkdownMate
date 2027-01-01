@@ -69,6 +69,17 @@ describe("release workflow contract", () => {
     expect(check).toBeLessThan(workflow.indexOf("tar -czf"));
   });
 
+  it("releases only a tag on main whose CI check passed, before anything is built (CICD-002)", () => {
+    const gate = workflow.indexOf("Tag points at a CI-green commit on main");
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(workflow.indexOf("npm ci"));
+    expect(workflow).toContain('git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD');
+    expect(workflow).toContain("check-runs?check_name=check");
+    expect(workflow).toMatch(/success\) echo "CI check passed/);
+    expect(workflow).toContain("fetch-depth: 0");
+    expect(workflow.split("  release:")[1]).toMatch(/checks: read/);
+  });
+
   it("restores no dependency cache in the publishing job (CICD-001)", () => {
     expect(workflow).not.toMatch(/^\s*cache:/m);
     expect(workflow).toContain("package-manager-cache: false");
