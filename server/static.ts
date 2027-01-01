@@ -11,8 +11,15 @@ export const CLIENT_ROUTES = ["/", "/editor"] as const;
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
-function isClientRoute(requestPath: string): boolean {
-  const normalized = requestPath.length > 1 ? requestPath.replace(/\/+$/, "") : requestPath;
+export function isClientRoute(requestPath: string): boolean {
+  // Strip trailing slashes with a loop, not /\/+$/: that regex is retried at
+  // every slash, so a long run of them cost O(n^2) per request (INJECTION-002).
+  // Same result as before: a path longer than "/" loses every trailing slash.
+  let end = requestPath.length;
+  if (end > 1) {
+    while (end > 0 && requestPath.charCodeAt(end - 1) === 47 /* "/" */) end--;
+  }
+  const normalized = requestPath.slice(0, end);
   return (CLIENT_ROUTES as readonly string[]).includes(normalized);
 }
 

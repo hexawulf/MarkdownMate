@@ -5,7 +5,7 @@ import { type AddressInfo } from "net";
 import { type Server } from "http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { attachErrorHandler, createApp } from "./app";
-import { CLIENT_ROUTES, serveStatic } from "./static";
+import { CLIENT_ROUTES, isClientRoute, serveStatic } from "./static";
 
 const SHELL = "<!DOCTYPE html><html><body><div id=\"root\"></div></body></html>";
 
@@ -196,5 +196,26 @@ describe("client routes", () => {
     );
     const declared = [...appSource.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]);
     expect(declared.sort()).toEqual([...CLIENT_ROUTES].sort());
+  });
+});
+
+// INJECTION-002 (2027-01-01 audit): trailing slashes used to be stripped with
+// /\/+$/, which V8 retries at every slash, so the cost grew with the square of
+// the path length. A 16 KB request path of slashes blocked the event loop for
+// ~160 ms and 64 KB for ~2.5 s. The strip must stay linear.
+describe("isClientRoute", () => {
+  it("strips trailing slashes", () => {
+    expect(isClientRoute("/")).toBe(true);
+    expect(isClientRoute("/editor")).toBe(true);
+    expect(isClientRoute("/editor///")).toBe(true);
+    expect(isClientRoute("//")).toBe(false);
+    expect(isClientRoute("/nope/")).toBe(false);
+  });
+
+  it("stays linear on a long run of slashes", () => {
+    const path = "/" + "/".repeat(64_000) + "b";
+    const start = performance.now();
+    expect(isClientRoute(path)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });
