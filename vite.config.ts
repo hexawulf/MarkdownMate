@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -7,6 +8,34 @@ import { fileURLToPath } from "url";
 // the build (unresolvable entry) and every dev request; fileURLToPath gives a
 // real OS path. Behaviour is identical on Linux/macOS.
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+// The markdown preview renders in a Web Worker (client/src/lib/markdown.worker.ts,
+// INJECTION-001). Vite bundles workers with the browser export conditions, and
+// two packages in the pipeline have a "browser" build that needs the DOM:
+// decode-named-character-reference (decodes entities through `document`) and
+// hast-util-from-html-isomorphic (used by rehype-katex, parses with
+// DOMParser). A worker has neither. Both publish a plain "worker" build; point
+// the worker bundle at that entry.
+const WORKER_ENTRY_PACKAGES = ["decode-named-character-reference", "hast-util-from-html-isomorphic"];
+
+function workerEntry(pkg: string): string {
+  const dir = path.resolve(rootDir, "node_modules", pkg);
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  const exportsField = manifest.exports?.["."] ?? manifest.exports;
+  const entry = exportsField?.worker;
+  if (typeof entry !== "string") {
+    throw new Error(`${pkg} no longer has a "worker" export; re-check the markdown worker build`);
+  }
+  return path.resolve(dir, entry);
+}
+
+const workerConditionEntries = {
+  name: "markdownmate:worker-condition-entries",
+  enforce: "pre" as const,
+  resolveId(source: string) {
+    return WORKER_ENTRY_PACKAGES.includes(source) ? workerEntry(source) : null;
+  },
+};
 
 export default defineConfig({
   plugins: [
@@ -24,6 +53,9 @@ export default defineConfig({
       "react-dom",
       "wouter",
     ],
+  },
+  worker: {
+    plugins: () => [workerConditionEntries],
   },
   root: path.resolve(rootDir, "client"),
   build: {

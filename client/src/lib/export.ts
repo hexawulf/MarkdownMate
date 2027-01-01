@@ -1,5 +1,5 @@
 import { saveAs } from 'file-saver';
-import { markdownToHtml } from './markdown';
+import { renderMarkdown } from './renderMarkdown';
 
 const FALLBACK_FILE_NAME = 'Untitled';
 // Reserved device names on Windows; a file called "con.md" cannot be created there.
@@ -228,7 +228,8 @@ export async function exportAsHtml(title: string, content: string) {
   // KaTeX is already loaded with the rendering pipeline; importing it here
   // lazily keeps it out of the initial bundle.
   const [html, { version: katexVersion }] = await Promise.all([
-    markdownToHtml(content),
+    // Same time-boxed worker as the preview (INJECTION-001), on its own queue.
+    renderMarkdown(content, {}, 'export'),
     import('katex'),
   ]);
   const blob = new Blob([buildHtmlDocument(title, html, katexVersion)], { type: 'text/html;charset=utf-8' });
