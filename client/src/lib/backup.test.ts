@@ -152,3 +152,49 @@ describe("INJECTION-006: backups with an empty document", () => {
     expect(parsed.map((p) => p.title).sort()).toEqual(["empty", "full"]);
   });
 });
+
+// INJECTION-003 (2027-01-01 audit): every byte an import inflates counts
+// against one budget, and reading stops as soon as the budget is used up.
+// Before, manifest.json was inflated without any cap (a 597 KB zip took
+// 751 MB), the cap applied per file rather than per import, and an entry that
+// under-declared its size was inflated in full before JSZip noticed.
+describe("INJECTION-003: one bounded budget per import", () => {
+  async function zipOf(files: Record<string, string>): Promise<Uint8Array> {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    for (const [name, body] of Object.entries(files)) zip.file(name, body);
+    return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  }
+
+  it("rejects an oversized manifest.json without inflating it", async () => {
+    const bytes = await zipOf({ "manifest.json": " ".repeat(6 * 1024 * 1024) + "{}" });
+    await expect(parseBackupZip(bytes)).rejects.toThrow(/too large/i);
+  });
+
+  it("stops reading an entry that under-declares its size", async () => {
+    const bytes = await zipOf({ "a.md": "A".repeat(50_000) });
+    // Rewrite the declared uncompressed size (central directory and local
+    // header) to 10 bytes, like a crafted archive would.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i + 4 <= bytes.length; i++) {
+      const sig = view.getUint32(i, true);
+      if (sig === 0x02014b50) view.setUint32(i + 24, 10, true);
+      if (sig === 0x04034b50) view.setUint32(i + 22, 10, true);
+    }
+    await expect(parseBackupZip(bytes, 1_000)).rejects.toThrow(/too large/i);
+  });
+
+  it("counts every selected file against the same budget", async () => {
+    const a = new File(["x".repeat(600)], "a.md", { type: "text/markdown" });
+    const b = new File(["y".repeat(600)], "b.md", { type: "text/markdown" });
+    await expect(readImportFiles([a], 1_000)).resolves.toHaveLength(1);
+    await expect(readImportFiles([a, b], 1_000)).rejects.toThrow(/too large/i);
+  });
+
+  it("counts a zip and a loose file together", async () => {
+    const zipBytes = await zipOf({ "z.md": "z".repeat(600) });
+    const zip = new File([zipBytes.slice().buffer as ArrayBuffer], "b.zip", { type: "application/zip" });
+    const md = new File(["m".repeat(600)], "m.md", { type: "text/markdown" });
+    await expect(readImportFiles([zip, md], 1_000)).rejects.toThrow(/too large/i);
+  });
+});
