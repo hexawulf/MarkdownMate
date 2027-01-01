@@ -47,6 +47,7 @@ export default function Editor() {
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'editor' : 'split',
   );
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
+  const [selectedText, setSelectedText] = useState('');
   const [lastSaved, setLastSaved] = useState<number | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [helpDialogOpen, setHelpDialogOpen] = useState(false);
@@ -625,6 +626,7 @@ export default function Editor() {
             onChange={handleContentChange}
             viewMode={viewMode}
             onCursorChange={(line, column) => setCursorPosition({ line, column })}
+            onSelectionChange={setSelectedText}
             fontSize={settings.fontSize}
             wordWrap={settings.wordWrap}
             lineNumbers={settings.lineNumbers}
@@ -639,6 +641,9 @@ export default function Editor() {
             lastSaved={lastSaved}
             hasUnsavedChanges={hasUnsavedChanges}
             leading={<ViewModeSwitcher viewMode={viewMode} onChange={setViewMode} compact />}
+            selectedText={selectedText}
+            onSaveNow={() => void saveNow()}
+            saveShortcut={formatShortcut(shortcuts.find((sc) => sc.key === 's')!)}
           />
         </div>
       </div>

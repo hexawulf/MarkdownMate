@@ -113,6 +113,8 @@ interface EditorPaneProps {
   value: string;
   onChange: (value: string) => void;
   onCursorChange?: (line: number, column: number) => void;
+  /** Called with the selected text whenever the selection changes ('' when empty). */
+  onSelectionChange?: (selectedText: string) => void;
   /** Called once Monaco has mounted, with the editor instance (for sync scroll). */
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
   fontSize?: number;
@@ -125,6 +127,7 @@ export function EditorPane({
   value, 
   onChange, 
   onCursorChange,
+  onSelectionChange,
   onEditorReady,
   fontSize = 14,
   wordWrap = true,
@@ -140,6 +143,13 @@ export function EditorPane({
       if (onCursorChange) {
         onCursorChange(e.position.lineNumber, e.position.column);
       }
+    });
+
+    // Report the selected text (for the status bar's selection word count).
+    editor.onDidChangeCursorSelection((e) => {
+      if (!onSelectionChange) return;
+      const model = editor.getModel();
+      onSelectionChange(model && !e.selection.isEmpty() ? model.getValueInRange(e.selection) : '');
     });
   };
 
