@@ -111,3 +111,23 @@ describe("INJECTION-004: titles are capped", () => {
     expect(stored?.title).toHaveLength(MAX_TITLE_LENGTH);
   });
 });
+
+// INJECTION-005 / LOGIC-001: an import adds all documents in one transaction
+// and one list update, and does not change the open document.
+describe("importDocuments", () => {
+  it("adds every document in one call and leaves the open document alone", async () => {
+    const open = await useDocumentsStore.getState().createDocument("Open", "mine");
+    useDocumentsStore.getState().setCurrentDocument(open);
+    const created = await useDocumentsStore.getState().importDocuments([
+      { title: "One", content: "1" },
+      { title: "", content: "2" },
+      { title: "t".repeat(500), content: "3" },
+    ]);
+    expect(created.map((d) => d.title)).toEqual(["One", "Untitled Document", "t".repeat(MAX_TITLE_LENGTH)]);
+    const state = useDocumentsStore.getState();
+    expect(state.currentDocument?.id).toBe(open.id);
+    expect(state.documents).toHaveLength(4);
+    for (const d of created) expect((await state.getDocument(d.id))?.content).toBe(d.content);
+    expect(new Set(created.map((d) => d.id)).size).toBe(3);
+  });
+});

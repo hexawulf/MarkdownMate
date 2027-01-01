@@ -140,6 +140,8 @@ interface DocumentsState {
   loadTrash: () => Promise<void>;
   getDocument: (id: string) => Promise<Document | undefined>;
   createDocument: (title: string, content?: string) => Promise<Document>;
+  /** Add imported documents in one transaction, without opening any of them. */
+  importDocuments: (items: ReadonlyArray<{ title: string; content: string }>) => Promise<Document[]>;
   updateDocument: (id: string, updates: Partial<Document>) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   softDeleteDocument: (id: string) => Promise<void>;
@@ -242,6 +244,34 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       return newDoc;
     } catch (error) {
       console.error('Failed to create document:', error);
+      throw error;
+    }
+  },
+
+  importDocuments: async (items) => {
+    if (items.length === 0) return [];
+    const now = Date.now();
+    // Imported documents are always new and never overwrite existing ones.
+    // Newest first in the list, like a run of createDocument() calls.
+    const created: Document[] = items.map((item, index) => ({
+      id: crypto.randomUUID(),
+      title: capTitle(item.title || 'Untitled Document'),
+      content: item.content,
+      createdAt: now + index,
+      updatedAt: now + index,
+      tags: [],
+      isDeleted: false,
+    }));
+    try {
+      const db = await getDB();
+      const tx = db.transaction('documents', 'readwrite');
+      for (const doc of created) await tx.store.add(doc);
+      await tx.done;
+      set((state) => ({ documents: [...[...created].reverse(), ...state.documents] }));
+      for (const doc of created) broadcast({ type: 'updated', id: doc.id, updatedAt: doc.updatedAt });
+      return created;
+    } catch (error) {
+      console.error('Failed to import documents:', error);
       throw error;
     }
   },

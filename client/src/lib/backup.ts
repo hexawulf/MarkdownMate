@@ -90,13 +90,26 @@ export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 // manifest.json only lists titles and file names; 5 MB is far above any real one.
 export const MAX_MANIFEST_BYTES = 5 * 1024 * 1024;
 
+// Most documents one import may create (INJECTION-005). Each becomes an
+// IndexedDB record and a sidebar row; a crafted manifest listing one 1-byte
+// file a million times used to create a million of them.
+export const MAX_IMPORT_DOCUMENTS = 5000;
+
 const tooLarge = () => new Error('Import is too large: it exceeds the 50 MB limit.');
+const tooMany = () =>
+  new Error(`Import has too many documents: the limit is ${MAX_IMPORT_DOCUMENTS.toLocaleString('en-US')}.`);
 
 class ImportBudget {
+  documentsLeft = MAX_IMPORT_DOCUMENTS;
   constructor(public remaining: number) {}
   take(bytes: number) {
     this.remaining -= bytes;
     if (this.remaining < 0) throw tooLarge();
+  }
+  /** Reserve `count` documents before any of them is read. */
+  reserveDocuments(count: number) {
+    this.documentsLeft -= count;
+    if (this.documentsLeft < 0) throw tooMany();
   }
 }
 
@@ -212,6 +225,7 @@ async function parseZipWithBudget(blob: Blob | ArrayBuffer | Uint8Array, budget:
   const docs: ImportedDoc[] = [];
   const entries = manifestDocuments(manifestJson);
   if (entries.length > 0) {
+    budget.reserveDocuments(entries.length);
     for (const entry of entries) {
       const f = zip.file(entry.file);
       if (!f) continue;
@@ -222,6 +236,7 @@ async function parseZipWithBudget(blob: Blob | ArrayBuffer | Uint8Array, budget:
 
   // No (valid) manifest: fall back to every .md file in the zip, titled by file name.
   const mdFiles = zip.file(/\.md$/i).filter((f) => !f.name.split('/').includes('__MACOSX'));
+  budget.reserveDocuments(mdFiles.length);
   for (const f of mdFiles) {
     const content = await readZipEntryText(f, budget);
     const title = f.name.replace(/\.md$/i, '').split('/').pop() || 'Untitled';
@@ -256,6 +271,7 @@ export async function readImportFiles(files: FileList | File[], maxBytes = MAX_I
       const buf = await file.arrayBuffer();
       docs.push(...(await parseZipWithBudget(buf, budget)));
     } else if (file.name.toLowerCase().endsWith('.md') || file.type === 'text/markdown') {
+      budget.reserveDocuments(1);
       budget.take(file.size);
       const content = await file.text();
       const title = file.name.replace(/\.md$/i, '') || 'Untitled';

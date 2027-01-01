@@ -54,7 +54,7 @@ function writeSyncScroll(value: boolean): void {
 }
 
 export default function Editor() {
-  const { documents, loadDocuments, createDocument, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
+  const { documents, loadDocuments, createDocument, importDocuments, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
   const [content, setContent] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'editor' : 'split',
@@ -301,11 +301,10 @@ export default function Editor() {
         });
         return;
       }
-      let last: Document | null = null;
-      for (const doc of imported) {
-        // Imported documents are always new; they never overwrite existing ones.
-        last = await createDocument(doc.title || 'Untitled Document', doc.content);
-      }
+      // One transaction for the whole import (INJECTION-005); then open the
+      // last one through the normal select path (LOGIC-001).
+      const created = await importDocuments(imported);
+      const last = created[created.length - 1];
       if (last) handleSelectDocument(last);
       toast({
         title: `Imported ${imported.length} ${imported.length === 1 ? 'document' : 'documents'}`,
@@ -314,13 +313,17 @@ export default function Editor() {
       console.error('Import failed:', error);
       toast({
         title: 'Import failed',
-        description: 'Check that the selected file is a valid .md or .zip backup.',
+        // Say which limit was hit; anything else is most likely a broken file.
+        description:
+          error instanceof Error && /^Import (is too large|has too many documents)/.test(error.message)
+            ? error.message
+            : 'Check that the selected file is a valid .md or .zip backup.',
         variant: 'destructive',
       });
     } finally {
       event.target.value = '';
     }
-  }, [createDocument, handleSelectDocument, toast]);
+  }, [importDocuments, handleSelectDocument, toast]);
 
   // Keyboard shortcuts
   const shortcuts = createEditorShortcuts({

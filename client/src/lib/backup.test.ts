@@ -1,6 +1,6 @@
 // MM-04: export-all / import round trip.
 import { describe, expect, it } from "vitest";
-import { buildBackupZip, parseBackupZip, readImportFiles, type ManifestEntry } from "./backup";
+import { buildBackupZip, MAX_IMPORT_DOCUMENTS, parseBackupZip, readImportFiles, type ManifestEntry } from "./backup";
 import type { Document } from "@/stores/useDocumentsStore";
 
 function doc(partial: Partial<Document>): Document {
@@ -196,5 +196,24 @@ describe("INJECTION-003: one bounded budget per import", () => {
     const zip = new File([zipBytes.slice().buffer as ArrayBuffer], "b.zip", { type: "application/zip" });
     const md = new File(["m".repeat(600)], "m.md", { type: "text/markdown" });
     await expect(readImportFiles([zip, md], 1_000)).rejects.toThrow(/too large/i);
+  });
+});
+
+// INJECTION-005 (2027-01-01 audit): a 67 KB zip whose manifest lists one
+// 1-byte file a million times produced a million documents.
+describe("INJECTION-005: documents per import are capped", () => {
+  it("rejects a manifest with more entries than the limit", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("a.md", "a");
+    const documents = Array.from({ length: MAX_IMPORT_DOCUMENTS + 1 }, (_, i) => ({ title: `d${i}`, file: "a.md" }));
+    zip.file("manifest.json", JSON.stringify({ app: "MarkdownMate", version: 1, documents }));
+    const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+    await expect(parseBackupZip(bytes)).rejects.toThrow(/too many documents/i);
+  });
+
+  it("counts loose files and zips together", async () => {
+    const files = Array.from({ length: MAX_IMPORT_DOCUMENTS + 1 }, (_, i) => new File(["x"], `n${i}.md`, { type: "text/markdown" }));
+    await expect(readImportFiles(files)).rejects.toThrow(/too many documents/i);
   });
 });
