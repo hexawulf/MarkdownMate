@@ -128,3 +128,27 @@ describe("MM-04: backup round trip", () => {
     await expect(readImportFiles([file])).rejects.toThrow(/too large/i);
   });
 });
+
+// INJECTION-006 (2027-01-01 audit): JSZip drops the size record of an empty
+// entry, so the size pre-check treated it as unknown (= too large) and any
+// backup with an empty document could not be restored.
+describe("INJECTION-006: backups with an empty document", () => {
+  it("round-trip through export and import", async () => {
+    const docs = [doc({ title: "Notes", content: "# hi" }), doc({ title: "Empty draft", content: "" })];
+    const zip = await buildBackupZip(docs);
+    const parsed = await parseBackupZip(await zip.arrayBuffer());
+    expect(parsed.map((p) => [p.title, p.content])).toEqual([
+      ["Notes", "# hi"],
+      ["Empty draft", ""],
+    ]);
+  });
+
+  it("also work without a manifest", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("empty.md", "");
+    zip.file("full.md", "body");
+    const parsed = await parseBackupZip(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(parsed.map((p) => p.title).sort()).toEqual(["empty", "full"]);
+  });
+});

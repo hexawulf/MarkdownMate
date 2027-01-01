@@ -90,9 +90,17 @@ export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 function zipEntryUncompressedSize(file: unknown): number {
   // jszip keeps each entry's uncompressed size in its internal `_data` record.
-  const data = (file as { _data?: { uncompressedSize?: unknown } })._data;
-  const size = data?.uncompressedSize;
-  return typeof size === 'number' && size >= 0 ? size : Number.MAX_SAFE_INTEGER;
+  const data = (file as { _data?: unknown })._data;
+  const size = (data as { uncompressedSize?: unknown } | undefined)?.uncompressedSize;
+  if (typeof size === 'number' && size >= 0) return size;
+  // An entry the zip declares empty is not kept as a compressed record: jszip
+  // replaces its data with "" (held as a Promise), so it has no size field.
+  // It cannot hold hidden bytes, so count it as 0 (INJECTION-006). Any other
+  // unknown shape stays "too large" and fails closed.
+  if (data !== null && typeof data === 'object' && typeof (data as { then?: unknown }).then === 'function') {
+    return 0;
+  }
+  return Number.MAX_SAFE_INTEGER;
 }
 
 async function readZipEntryText(file: { async: (type: 'string') => Promise<string> }): Promise<string> {
