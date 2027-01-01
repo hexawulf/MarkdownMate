@@ -87,10 +87,21 @@ export default defineConfig({
   },
   server: {
     port: 5004,
-    host: "0.0.0.0",
+    // No `host` here: a standalone `vite` dev server stays on loopback.
     fs: {
       strict: true,
-      deny: ["**/.*"],
+      // Setting `deny` replaces Vite's default list, so repeat it (Vite 8.4
+      // defaults first) before adding this project's dotfile rule (AUTHZ-001).
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem,key,p12,pfx,cer,der}",
+        ".npmrc",
+        ".yarnrc.yml",
+        "**/.git/**",
+        "**/.*",
+        "**/.*/**",
+      ],
     },
     middlewareMode: false,
   },
