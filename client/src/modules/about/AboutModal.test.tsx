@@ -27,6 +27,12 @@ describe("AboutModal developer attribution", () => {
     expect(screen.getByText(`v${pkg.version}`)).toBeTruthy();
   });
 
+  it("titles the release notes with the shipped major.minor", () => {
+    render(<AboutModal open onClose={() => {}} />);
+    const [major, minor] = pkg.version.split(".");
+    expect(screen.getByRole("heading", { name: `What's new in ${major}.${minor}` })).toBeTruthy();
+  });
+
   it("names the developer and links the contact email", () => {
     render(<AboutModal open onClose={() => {}} />);
 
