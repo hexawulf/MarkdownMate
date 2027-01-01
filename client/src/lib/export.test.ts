@@ -93,3 +93,37 @@ describe("INJECTION-004: safeFileName stays linear", () => {
     expect(safeFileName("-".repeat(5000))).toBe("Untitled");
   });
 });
+
+// WEB-001 (2027-01-01 audit): an exported file opened from disk had no CSP,
+// so nothing backed up the sanitizer and remote content loaded with the
+// file's path as referrer.
+describe("WEB-001: exported HTML carries its own policy", () => {
+  const doc = () => buildHtmlDocument("t", "<p>body</p>", katexVersion);
+  const csp = () => /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(doc())?.[1] ?? "";
+
+  it("has a CSP meta tag before any stylesheet link", () => {
+    expect(csp()).not.toBe("");
+    expect(doc().indexOf("Content-Security-Policy")).toBeLessThan(doc().indexOf("<link"));
+  });
+
+  it("allows no scripts, frames, forms or plugins", () => {
+    const directives = Object.fromEntries(
+      csp()
+        .split(";")
+        .map((d) => d.trim().split(/\s+/))
+        .map(([name, ...values]) => [name, values]),
+    );
+    expect(directives["default-src"]).toEqual(["'none'"]);
+    expect(directives["script-src"]).toBeUndefined();
+    expect(directives["form-action"]).toEqual(["'none'"]);
+    expect(directives["base-uri"]).toEqual(["'none'"]);
+    expect(directives["style-src"]).toEqual(["'unsafe-inline'", "https://cdn.jsdelivr.net"]);
+    expect(directives["font-src"]).toEqual(["https://cdn.jsdelivr.net"]);
+    expect(directives["img-src"]).toEqual(["https:", "data:"]);
+  });
+
+  it("sends no referrer", () => {
+    expect(doc()).toContain('<meta name="referrer" content="no-referrer">');
+  });
+});
+

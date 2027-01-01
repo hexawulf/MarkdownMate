@@ -67,6 +67,19 @@ const KATEX_CSS_INTEGRITY: Record<string, string> = {
   '0.19.1': 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG',
 };
 
+// Policy for the exported file (WEB-001). It is opened from disk, outside the
+// app's server headers, so it carries its own: no scripts, frames, forms or
+// plugins; styles inline plus the pinned KaTeX stylesheet and its fonts;
+// images over https or data: like the app's preview.
+const EXPORT_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline' https://cdn.jsdelivr.net",
+  'font-src https://cdn.jsdelivr.net',
+  'img-src https: data:',
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
 export function buildHtmlDocument(title: string, html: string, katexVersion: string): string {
   const integrity = KATEX_CSS_INTEGRITY[katexVersion];
   if (!integrity) {
@@ -80,6 +93,8 @@ export function buildHtmlDocument(title: string, html: string, katexVersion: str
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
+  <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
+  <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css" integrity="${integrity}" crossorigin="anonymous">
   <style>
     * {
