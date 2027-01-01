@@ -52,6 +52,9 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Bundled DOMPurify is the patched package
+        run: node scripts/check-bundled-dompurify.mjs
+
       - name: Create release assets
         env:
           RELEASE_TAG: ${{ github.ref_name }}

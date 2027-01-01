@@ -37,8 +37,29 @@ const workerConditionEntries = {
   },
 };
 
+// monaco-editor vendors its own DOMPurify (3.4.17 in Monaco 0.58) and imports
+// it by a relative path, so the package.json override never reached it
+// (DEPS-001). Resolve that one import to the dompurify package instead, which
+// the override keeps patched. Monaco uses only sanitize, addHook and
+// removeAllHooks, which are stable within DOMPurify 3.x.
+// scripts/check-bundled-dompurify.mjs fails the build if another copy ships.
+const monacoUsesPatchedDompurify = {
+  name: "markdownmate:monaco-dompurify",
+  enforce: "pre" as const,
+  async resolveId(this: { resolve: (id: string, importer?: string, options?: { skipSelf: boolean }) => Promise<unknown> }, source: string, importer?: string) {
+    if (
+      source === "./dompurify/dompurify.js" &&
+      importer?.replace(/\\/g, "/").endsWith("/monaco-editor/esm/vs/base/browser/domSanitize.js")
+    ) {
+      return this.resolve("dompurify", importer, { skipSelf: true });
+    }
+    return null;
+  },
+};
+
 export default defineConfig({
   plugins: [
+    monacoUsesPatchedDompurify,
     react()
   ],
   resolve: {

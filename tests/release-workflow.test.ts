@@ -63,6 +63,12 @@ describe("release workflow contract", () => {
     expect(workflow).toMatch(/awk[\s\S]*heading="## \[\$version\]"[\s\S]*CHANGELOG\.md/);
   });
 
+  it("checks the DOMPurify copy in the built bundle before packaging (DEPS-001)", () => {
+    const check = workflow.indexOf("node scripts/check-bundled-dompurify.mjs");
+    expect(check).toBeGreaterThan(workflow.indexOf("npm run build"));
+    expect(check).toBeLessThan(workflow.indexOf("tar -czf"));
+  });
+
   it("restores no dependency cache in the publishing job (CICD-001)", () => {
     expect(workflow).not.toMatch(/^\s*cache:/m);
     expect(workflow).toContain("package-manager-cache: false");
