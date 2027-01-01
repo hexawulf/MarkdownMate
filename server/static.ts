@@ -70,7 +70,11 @@ export function serveStatic(app: Express, publicDir: string) {
     res.status(isClientRoute(req.path) ? 200 : 404);
     res.setHeader("Cache-Control", "no-cache");
     res.sendFile(indexPath, (err) => {
-      if (err) next(err);
+      if (!err) return;
+      // The client went away mid-send (closed tab, dropped connection). That
+      // is not a server error: do not log it as a 500 (LOGGING-001).
+      if ((err as NodeJS.ErrnoException).code === "ECONNABORTED" || req.destroyed) return;
+      next(err);
     });
   });
 }

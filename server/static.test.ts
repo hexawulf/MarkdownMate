@@ -219,3 +219,44 @@ describe("isClientRoute", () => {
     expect(performance.now() - start).toBeLessThan(100);
   });
 });
+
+// LOGGING-001 (2027-01-01 audit): a client that closes the connection while
+// the app shell is being sent is not a server error. It used to reach the
+// error handler as a 500 and land in the log with a stack trace, one line per
+// aborted request, in a file that never rotated.
+describe("aborted requests", () => {
+  it("are not reported as server errors", async () => {
+    const net = await import("net");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "markdownmate-abort-"));
+    const publicDir = path.join(dir, "public");
+    fs.mkdirSync(path.join(publicDir, "assets"), { recursive: true });
+    // A large shell makes the send outlive the client.
+    fs.writeFileSync(path.join(publicDir, "index.html"), SHELL + " ".repeat(8 * 1024 * 1024));
+    fs.writeFileSync(path.join(publicDir, "assets", "big-abc.js"), " ".repeat(8 * 1024 * 1024));
+    fs.writeFileSync(path.join(publicDir, "big.txt"), " ".repeat(8 * 1024 * 1024));
+    const errors: number[] = [];
+    const app = createApp();
+    serveStatic(app, publicDir);
+    attachErrorHandler(app, (status) => errors.push(status));
+    const srv = app.listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => srv.once("listening", resolve));
+    const { port } = srv.address() as AddressInfo;
+
+    for (const route of ["/", "/editor", "/nope", "/assets/big-abc.js", "/big.txt"]) {
+      await new Promise<void>((resolve) => {
+        const socket = net.connect(port, "127.0.0.1", () => {
+          socket.write(`GET ${route} HTTP/1.1\r\nHost: localhost\r\n\r\n`);
+        });
+        // Close as soon as the first bytes arrive, mid-response.
+        socket.once("data", () => {
+          socket.destroy();
+          resolve();
+        });
+      });
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(errors).toEqual([]);
+  });
+});
