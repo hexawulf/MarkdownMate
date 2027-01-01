@@ -1,6 +1,5 @@
 import { Editor, loader } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/useTheme';
-import { useRef } from 'react';
 import type { editor } from 'monaco-editor';
 import * as monaco from 'monaco-editor';
 
@@ -114,25 +113,29 @@ interface EditorPaneProps {
   value: string;
   onChange: (value: string) => void;
   onCursorChange?: (line: number, column: number) => void;
+  /** Called with the selected text whenever the selection changes ('' when empty). */
+  onSelectionChange?: (selectedText: string) => void;
   /** Called once Monaco has mounted, with the editor instance (for sync scroll). */
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
   fontSize?: number;
   wordWrap?: boolean;
+  lineNumbers?: boolean;
+  minimap?: boolean;
 }
 
 export function EditorPane({ 
   value, 
   onChange, 
   onCursorChange,
+  onSelectionChange,
   onEditorReady,
   fontSize = 14,
   wordWrap = true,
+  lineNumbers = true,
+  minimap = false,
 }: EditorPaneProps) {
   const { theme } = useTheme();
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
-
   const handleEditorDidMount = (editor: editor.IStandaloneCodeEditor) => {
-    editorRef.current = editor;
     onEditorReady?.(editor);
 
     // Track cursor position
@@ -140,6 +143,13 @@ export function EditorPane({
       if (onCursorChange) {
         onCursorChange(e.position.lineNumber, e.position.column);
       }
+    });
+
+    // Report the selected text (for the status bar's selection word count).
+    editor.onDidChangeCursorSelection((e) => {
+      if (!onSelectionChange) return;
+      const model = editor.getModel();
+      onSelectionChange(model && !e.selection.isEmpty() ? model.getValueInRange(e.selection) : '');
     });
   };
 
@@ -160,8 +170,8 @@ export function EditorPane({
           fontSize,
           fontFamily: 'ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace',
           wordWrap: wordWrap ? 'on' : 'off',
-          minimap: { enabled: false },
-          lineNumbers: 'on',
+          minimap: { enabled: minimap },
+          lineNumbers: lineNumbers ? 'on' : 'off',
           scrollBeyondLastLine: false,
           automaticLayout: true,
           padding: { top: 16, bottom: 16 },

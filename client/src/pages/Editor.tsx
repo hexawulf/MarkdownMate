@@ -11,17 +11,19 @@ import { isDocumentGone } from '@/lib/autosave';
 import { DocumentsSidebar } from '@/components/DocumentsSidebar';
 import { SplitView, type ViewMode } from '@/modules/editor/SplitView';
 import { StatusBar } from '@/modules/editor/StatusBar';
+import { ViewModeSwitcher } from '@/modules/editor/ViewModeSwitcher';
 import { Button } from '@/components/ui/button';
 import { useAutosave } from '@/hooks/useAutosave';
-import { useKeyboardShortcuts, createEditorShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useKeyboardShortcuts, createEditorShortcuts, formatShortcut } from '@/hooks/useKeyboardShortcuts';
 import { exportAsMarkdown, exportAsHtml, exportAsPdf } from '@/lib/export';
 import { exportAllDocuments, readImportFiles, ensurePersistentStorage } from '@/lib/backup';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -31,34 +33,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft, Code, Eye, Columns } from 'lucide-react';
+import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
-import { formatShortcut } from '@/hooks/useKeyboardShortcuts';
 import { AboutModal } from '@/modules/about';
-
-// Sync scroll is on by default and remembered per browser. localStorage can be
-// unavailable (private mode, blocked storage), so every access is guarded and
-// falls back to the default.
-const SYNC_SCROLL_KEY = 'markdownmate:syncScroll';
-
-function readSyncScroll(): boolean {
-  try {
-    const v = localStorage.getItem(SYNC_SCROLL_KEY);
-    if (v === null) return true;
-    return v !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function writeSyncScroll(value: boolean): void {
-  try {
-    localStorage.setItem(SYNC_SCROLL_KEY, value ? 'true' : 'false');
-  } catch {
-    // Ignore: a blocked localStorage just means the setting is not persisted.
-  }
-}
+import { SettingsDialog } from '@/modules/settings/SettingsDialog';
+import { DEFAULT_SETTINGS, readSettings, writeSetting, type EditorSettings } from '@/lib/settings';
 
 export default function Editor() {
   const { documents, loadDocuments, createDocument, importDocuments, restoreDocument, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
@@ -67,18 +47,25 @@ export default function Editor() {
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'editor' : 'split',
   );
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
+  const [selectedText, setSelectedText] = useState('');
   const [lastSaved, setLastSaved] = useState<number | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [helpDialogOpen, setHelpDialogOpen] = useState(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   // MM-12: below the md breakpoint the sidebar is a slide-over panel.
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [fontSize, setFontSize] = useState(14);
-  const [wordWrap, setWordWrap] = useState(true);
-  const [syncScroll, setSyncScroll] = useState(readSyncScroll);
-  const handleSyncScrollChange = useCallback((value: boolean) => {
-    setSyncScroll(value);
-    writeSyncScroll(value);
+  // Editor settings, remembered per browser (lib/settings.ts).
+  const [settings, setSettings] = useState<EditorSettings>(readSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const handleSettingChange = useCallback(<K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+    writeSetting(key, value);
+  }, []);
+  const handleResetSettings = useCallback(() => {
+    setSettings(DEFAULT_SETTINGS);
+    for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof EditorSettings)[]) {
+      writeSetting(key, DEFAULT_SETTINGS[key]);
+    }
   }, []);
   // MM-02: set when another tab changed the open document while this tab has an
   // unsaved edit. Autosave is paused until the user chooses.
@@ -87,7 +74,7 @@ export default function Editor() {
   // deleted it. Nothing is written until the user picks what to do.
   const [openDocRemoved, setOpenDocRemoved] = useState<'trashed' | 'deleted' | null>(null);
   
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, setTheme } = useTheme();
   const { toast } = useToast();
 
   const handleSelectDocument = useCallback((doc: Document) => {
@@ -455,8 +442,8 @@ export default function Editor() {
   return (
     <div className="flex h-screen flex-col print:h-auto print:block">
       {/* Top toolbar */}
-      <header className="no-print print:hidden flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-4 py-2 border-b bg-background">
-        <div className="flex items-center gap-1 min-w-0 order-1">
+      <header className="no-print print:hidden flex items-center justify-between gap-2 px-2 sm:px-4 py-2 border-b bg-background">
+        <div className="flex items-center gap-1 min-w-0">
           <Button
             variant="ghost"
             size="sm"
@@ -471,59 +458,11 @@ export default function Editor() {
           <h1 className="text-base sm:text-xl font-bold tracking-tight truncate">MarkdownMate</h1>
         </div>
 
-        {/* View mode switcher: centered in the top bar on desktop, full-width sub-row on phones */}
-        <div
-          role="group"
-          aria-label="View mode"
-          className="order-3 w-full md:order-2 md:w-auto flex justify-center pt-1.5 md:pt-0 border-t md:border-t-0"
-        >
-          <div className="inline-flex gap-1 rounded-md bg-muted/60 p-0.5 border border-border/50">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={viewMode === 'editor'}
-              onClick={() => setViewMode('editor')}
-              className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
-                viewMode === 'editor'
-                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Code className="h-3.5 w-3.5" />
-              Editor
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={viewMode === 'split'}
-              onClick={() => setViewMode('split')}
-              className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
-                viewMode === 'split'
-                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Columns className="h-3.5 w-3.5" />
-              Split
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={viewMode === 'preview'}
-              onClick={() => setViewMode('preview')}
-              className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
-                viewMode === 'preview'
-                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Preview
-            </Button>
-          </div>
-        </div>
+        {/* View mode switcher: centered in the header from md up. On phones it
+            sits in the status bar row instead, so the header stays one row. */}
+        <ViewModeSwitcher viewMode={viewMode} onChange={setViewMode} className="hidden md:inline-flex" />
 
-        <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0 order-2 md:order-3">
+        <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
           <Button
             variant="ghost"
             size="sm"
@@ -544,43 +483,17 @@ export default function Editor() {
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 sm:w-auto sm:px-2.5" aria-label="Settings">
-                <Settings className="h-4 w-4 sm:mr-1.5" />
-                <span className="hidden sm:inline">Settings</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <div className="p-2">
-                <label className="text-sm font-medium">Font Size: {fontSize}px</label>
-                <input
-                  type="range"
-                  min="10"
-                  max="24"
-                  value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={wordWrap}
-                onCheckedChange={setWordWrap}
-              >
-                Word Wrap
-              </DropdownMenuCheckboxItem>
-              {/* Sync scroll only matters in split view, which is not offered
-                  below md; hide the toggle there. */}
-              <DropdownMenuCheckboxItem
-                checked={syncScroll}
-                onCheckedChange={handleSyncScrollChange}
-                className="hidden md:flex"
-              >
-                Sync Scroll
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings className="h-4 w-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Settings</span>
+          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -589,23 +502,30 @@ export default function Editor() {
                 <span className="hidden sm:inline">Export</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                This document
+              </DropdownMenuLabel>
               <DropdownMenuItem onClick={handleExportMarkdown}>
                 Export as Markdown (.md)
+                <DropdownMenuShortcut aria-hidden="true" className="opacity-100 text-muted-foreground">{formatShortcut(shortcuts.find((sc) => sc.key === 'e')!)}</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportHtml}>
                 Export as HTML
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportPdf}>
+                Print to PDF
+                <DropdownMenuShortcut aria-hidden="true" className="opacity-100 text-muted-foreground">{formatShortcut({ key: 'p', ctrlOrCmd: true, action: () => {}, description: '' })}</DropdownMenuShortcut>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                All documents
+              </DropdownMenuLabel>
               <DropdownMenuItem onClick={handleExportAll}>
                 Export all (.zip backup)
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleImportClick}>
                 Import (.md or .zip)
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleExportPdf}>
-                Print to PDF
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -706,9 +626,12 @@ export default function Editor() {
             onChange={handleContentChange}
             viewMode={viewMode}
             onCursorChange={(line, column) => setCursorPosition({ line, column })}
-            fontSize={fontSize}
-            wordWrap={wordWrap}
-            syncScroll={syncScroll}
+            onSelectionChange={setSelectedText}
+            fontSize={settings.fontSize}
+            wordWrap={settings.wordWrap}
+            lineNumbers={settings.lineNumbers}
+            minimap={settings.minimap}
+            syncScroll={settings.syncScroll}
           />
           
           <StatusBar
@@ -717,6 +640,10 @@ export default function Editor() {
             cursorPosition={cursorPosition}
             lastSaved={lastSaved}
             hasUnsavedChanges={hasUnsavedChanges}
+            leading={<ViewModeSwitcher viewMode={viewMode} onChange={setViewMode} compact />}
+            selectedText={selectedText}
+            onSaveNow={() => void saveNow()}
+            saveShortcut={formatShortcut(shortcuts.find((sc) => sc.key === 's')!)}
           />
         </div>
       </div>
@@ -740,6 +667,16 @@ export default function Editor() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        settings={settings}
+        onChange={handleSettingChange}
+        onReset={handleResetSettings}
+        theme={theme}
+        onThemeChange={setTheme}
+      />
 
       {/* About modal */}
       <AboutModal open={aboutDialogOpen} onClose={() => setAboutDialogOpen(false)} />

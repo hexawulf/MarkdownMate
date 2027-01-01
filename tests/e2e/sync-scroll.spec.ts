@@ -286,14 +286,15 @@ test('S4. toggle off decouples the panes and survives a reload', async ({ page }
   await expect(page.locator('.prose [data-source-line]').first()).toBeAttached({ timeout: 15_000 })
   await page.waitForTimeout(400)
 
-  // Turn sync scroll off via Settings.
+  // Turn sync scroll off in the Settings dialog.
   await page.getByRole('button', { name: 'Settings' }).click()
-  const toggle = page.getByRole('menuitemcheckbox', { name: 'Sync Scroll' })
+  const toggle = page.getByRole('switch', { name: /Sync scroll/ })
   await expect(toggle).toBeVisible()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // Scroll the editor; the preview must not move.
   await previewContainer(page).evaluate((el) => {
@@ -314,14 +315,14 @@ test('S4. toggle off decouples the panes and survives a reload', async ({ page }
   await waitForEditor(page)
   await ensureSplit(page)
   await page.getByRole('button', { name: 'Settings' }).click()
-  const toggle2 = page.getByRole('menuitemcheckbox', { name: 'Sync Scroll' })
+  const toggle2 = page.getByRole('switch', { name: /Sync scroll/ })
   await expect(toggle2).toHaveAttribute('aria-checked', 'false')
 
-  // Toggle back on: the hook re-attaches (no error); close the menu.
+  // Toggle back on: the hook re-attaches (no error); close the dialog.
   await toggle2.click()
   await expect(toggle2).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   assertClean()
 })
@@ -354,4 +355,26 @@ test('S5. Monaco is not remounted: undo survives Editor->Split->Preview->Split',
   await expect(page.locator('.monaco-editor').first()).toContainText(marker)
 
   assertClean()
+})
+
+test('S6. line numbers and minimap settings apply to Monaco and survive a reload', async ({ page }) => {
+  await page.goto('/')
+  await waitForEditor(page)
+  const lineNumbers = page.locator('.monaco-editor .line-numbers').first()
+  await expect(lineNumbers).toBeVisible()
+  // Monaco keeps a zero-size minimap element while the minimap is off.
+  await expect(page.locator('.monaco-editor .minimap').first()).toBeHidden()
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('switch', { name: /Line numbers/ }).click()
+  await page.getByRole('switch', { name: /Minimap/ }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.monaco-editor .line-numbers').first()).toBeHidden()
+  await expect(page.locator('.monaco-editor .minimap').first()).toBeVisible()
+
+  await page.reload()
+  await waitForEditor(page)
+  await expect(page.locator('.monaco-editor .minimap').first()).toBeVisible()
+  await expect(page.locator('.monaco-editor .line-numbers').first()).toBeHidden()
 })
