@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { countMarkdown } from '@/lib/markdown';
 import { formatDistanceToNow } from 'date-fns';
 import { Circle } from 'lucide-react';
@@ -9,6 +9,8 @@ interface StatusBarProps {
   cursorPosition: { line: number; column: number };
   lastSaved: number | null;
   hasUnsavedChanges: boolean;
+  /** Shown first, on phones only (the view switcher lives here below md). */
+  leading?: ReactNode;
 }
 
 export function StatusBar({
@@ -17,6 +19,7 @@ export function StatusBar({
   cursorPosition,
   lastSaved,
   hasUnsavedChanges,
+  leading,
 }: StatusBarProps) {
   const stats = useMemo(() => countMarkdown(content), [content]);
 
@@ -28,6 +31,7 @@ export function StatusBar({
   return (
     <footer className="no-print print:hidden flex items-center justify-between gap-3 px-3 sm:px-4 py-1.5 text-xs border-t bg-muted/30">
       <div className="flex items-center gap-2 min-w-0">
+        {leading && <div className="md:hidden shrink-0">{leading}</div>}
         <span className="font-medium truncate" title={documentTitle}>
           {documentTitle}
         </span>
@@ -49,7 +53,7 @@ export function StatusBar({
         <span className="hidden md:inline" title="Cursor position">
           Ln {cursorPosition.line}, Col {cursorPosition.column}
         </span>
-        <span title={lastSaved ? new Date(lastSaved).toLocaleString() : 'Never saved'}>
+        <span className="hidden sm:inline" title={lastSaved ? new Date(lastSaved).toLocaleString() : 'Never saved'}>
           {lastSavedText}
         </span>
       </div>

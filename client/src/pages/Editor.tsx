@@ -11,6 +11,7 @@ import { isDocumentGone } from '@/lib/autosave';
 import { DocumentsSidebar } from '@/components/DocumentsSidebar';
 import { SplitView, type ViewMode } from '@/modules/editor/SplitView';
 import { StatusBar } from '@/modules/editor/StatusBar';
+import { ViewModeSwitcher } from '@/modules/editor/ViewModeSwitcher';
 import { Button } from '@/components/ui/button';
 import { useAutosave } from '@/hooks/useAutosave';
 import { useKeyboardShortcuts, createEditorShortcuts, formatShortcut } from '@/hooks/useKeyboardShortcuts';
@@ -31,7 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft, Code, Eye, Columns } from 'lucide-react';
+import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
 import { AboutModal } from '@/modules/about';
@@ -454,8 +455,8 @@ export default function Editor() {
   return (
     <div className="flex h-screen flex-col print:h-auto print:block">
       {/* Top toolbar */}
-      <header className="no-print print:hidden flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-4 py-2 border-b bg-background">
-        <div className="flex items-center gap-1 min-w-0 order-1">
+      <header className="no-print print:hidden flex items-center justify-between gap-2 px-2 sm:px-4 py-2 border-b bg-background">
+        <div className="flex items-center gap-1 min-w-0">
           <Button
             variant="ghost"
             size="sm"
@@ -470,59 +471,11 @@ export default function Editor() {
           <h1 className="text-base sm:text-xl font-bold tracking-tight truncate">MarkdownMate</h1>
         </div>
 
-        {/* View mode switcher: centered in the top bar on desktop, full-width sub-row on phones */}
-        <div
-          role="group"
-          aria-label="View mode"
-          className="order-3 w-full md:order-2 md:w-auto flex justify-center pt-1.5 md:pt-0 border-t md:border-t-0"
-        >
-          <div className="inline-flex gap-1 rounded-md bg-muted/60 p-0.5 border border-border/50">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={viewMode === 'editor'}
-              onClick={() => setViewMode('editor')}
-              className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
-                viewMode === 'editor'
-                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Code className="h-3.5 w-3.5" />
-              Editor
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={viewMode === 'split'}
-              onClick={() => setViewMode('split')}
-              className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
-                viewMode === 'split'
-                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Columns className="h-3.5 w-3.5" />
-              Split
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={viewMode === 'preview'}
-              onClick={() => setViewMode('preview')}
-              className={`h-7 px-2.5 gap-1.5 text-xs sm:text-sm ${
-                viewMode === 'preview'
-                  ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-background hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Preview
-            </Button>
-          </div>
-        </div>
+        {/* View mode switcher: centered in the header from md up. On phones it
+            sits in the status bar row instead, so the header stays one row. */}
+        <ViewModeSwitcher viewMode={viewMode} onChange={setViewMode} className="hidden md:inline-flex" />
 
-        <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0 order-2 md:order-3">
+        <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
           <Button
             variant="ghost"
             size="sm"
@@ -716,6 +669,7 @@ export default function Editor() {
             cursorPosition={cursorPosition}
             lastSaved={lastSaved}
             hasUnsavedChanges={hasUnsavedChanges}
+            leading={<ViewModeSwitcher viewMode={viewMode} onChange={setViewMode} compact />}
           />
         </div>
       </div>
