@@ -223,9 +223,12 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
     try {
       const db = await getDB();
       await db.add('documents', newDoc);
+      // Creating a document does not open it (LOGIC-001). The caller opens it
+      // with the Editor's select path, which switches the open document and
+      // the editor text together. Switching only the store here let the
+      // autosave write the previous document's text into the new one.
       set(state => ({
         documents: [newDoc, ...state.documents],
-        currentDocument: newDoc,
       }));
       broadcast({ type: 'updated', id: newDoc.id, updatedAt: newDoc.updatedAt });
       return newDoc;
