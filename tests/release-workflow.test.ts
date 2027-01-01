@@ -63,6 +63,12 @@ describe("release workflow contract", () => {
     expect(workflow).toMatch(/awk[\s\S]*heading="## \[\$version\]"[\s\S]*CHANGELOG\.md/);
   });
 
+  it("restores no dependency cache in the publishing job (CICD-001)", () => {
+    expect(workflow).not.toMatch(/^\s*cache:/m);
+    expect(workflow).toContain("package-manager-cache: false");
+    expect(workflow).not.toContain("actions/cache");
+  });
+
   it("never widens the audit to ignore failures", () => {
     expect(workflow).not.toMatch(/npm (audit|test)[^\n]*--force/);
     expect(workflow).not.toContain("continue-on-error: true");

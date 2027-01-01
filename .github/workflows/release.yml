@@ -29,10 +29,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # No dependency cache in the job that publishes (CICD-001): a cache
+      # restored from another run is input this job cannot review, and
+      # `npm install -g` below would read packages from it. A clean download
+      # costs a minute per release.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
 
       - name: Align npm version
         run: npm install -g --ignore-scripts npm@11.13.0
