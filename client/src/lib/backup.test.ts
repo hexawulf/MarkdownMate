@@ -217,3 +217,28 @@ describe("INJECTION-005: documents per import are capped", () => {
     await expect(readImportFiles(files)).rejects.toThrow(/too many documents/i);
   });
 });
+
+// Tags UI (v5): tags were already written to manifest.json, but import
+// dropped them, so a restore lost every tag.
+describe("tags survive export and import", () => {
+  it("restores each document's tags from the manifest", async () => {
+    const docs = [doc({ title: "A", content: "a", tags: ["work", "ideas"] }), doc({ title: "B", content: "b" })];
+    const parsed = await parseBackupZip(await (await buildBackupZip(docs)).arrayBuffer());
+    expect(parsed.map((p) => [p.title, p.tags])).toEqual([
+      ["A", ["work", "ideas"]],
+      ["B", []],
+    ]);
+  });
+
+  it("cleans tags from an untrusted manifest", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("a.md", "a");
+    zip.file(
+      "manifest.json",
+      JSON.stringify({ documents: [{ title: "A", file: "a.md", tags: ["ok", 42, { x: 1 }, "OK", "x".repeat(500)] }] }),
+    );
+    const [parsed] = await parseBackupZip(await zip.generateAsync({ type: "uint8array" }));
+    expect(parsed.tags).toEqual(["ok", "x".repeat(32)]);
+  });
+});

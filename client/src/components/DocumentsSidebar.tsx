@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { MAX_TITLE_LENGTH, useDocumentsStore, type Document } from '@/stores/useDocumentsStore';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -20,10 +20,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './ui/alert-dialog';
-import { FileText, Plus, Search, MoreVertical, Trash2, Copy, Edit2, RotateCcw } from 'lucide-react';
+import { FileText, Plus, Search, MoreVertical, Trash2, Copy, Edit2, RotateCcw, Tag } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { documentSnippet } from '@/lib/snippet';
+import { collectTags, hasTag } from '@/lib/tags';
+import { TagEditorDialog } from './TagEditorDialog';
 import {
   Dialog,
   DialogContent,
@@ -47,7 +49,7 @@ export function DocumentsSidebar({
   onCreateDocument,
   onBeforeMutate,
 }: DocumentsSidebarProps) {
-  const { documents, trash, searchDocuments, duplicateDocument, softDeleteDocument, restoreDocument, deleteDocument, emptyTrash, loadTrash, updateDocument } = useDocumentsStore();
+  const { documents, trash, searchDocuments, duplicateDocument, softDeleteDocument, restoreDocument, deleteDocument, emptyTrash, loadTrash, updateDocument, setTags } = useDocumentsStore();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -55,6 +57,25 @@ export function DocumentsSidebar({
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [trashOpen, setTrashOpen] = useState(false);
+  // Tags (v5): the one tag the list is filtered by, and the document whose
+  // tags are being edited.
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [tagDoc, setTagDoc] = useState<Document | null>(null);
+  const allTags = useMemo(() => collectTags(documents), [documents]);
+
+  // Drop the filter when its tag no longer exists on any document.
+  useEffect(() => {
+    if (activeTag && !allTags.some((t) => t.toLowerCase() === activeTag.toLowerCase())) setActiveTag(null);
+  }, [activeTag, allTags]);
+
+  const handleSaveTags = async (tags: string[]) => {
+    if (!tagDoc) return;
+    try {
+      await setTags(tagDoc.id, tags);
+    } catch {
+      toast({ title: 'Could not save tags', description: 'Please try again.', variant: 'destructive' });
+    }
+  };
 
   const openTrash = async () => {
     await loadTrash();
@@ -86,8 +107,9 @@ export function DocumentsSidebar({
   };
 
   const filteredDocuments = useMemo(() => {
-    return searchQuery ? searchDocuments(searchQuery) : documents;
-  }, [searchQuery, searchDocuments, documents]);
+    const matching = searchQuery ? searchDocuments(searchQuery) : documents;
+    return activeTag ? matching.filter((doc) => hasTag(doc, activeTag)) : matching;
+  }, [searchQuery, searchDocuments, documents, activeTag]);
 
   // One-line text preview per row; recomputed only when a document changes.
   const snippets = useMemo(() => {
@@ -175,6 +197,28 @@ export function DocumentsSidebar({
             className="pl-8"
           />
         </div>
+
+        {/* Tag filter: one tag at a time; search still matches tags too. */}
+        {allTags.length > 0 && (
+          <div role="group" aria-label="Filter by tag" className="flex max-h-20 flex-wrap gap-1 overflow-y-auto">
+            {[null, ...allTags].map((tag) => {
+              const active = tag === null ? activeTag === null : activeTag?.toLowerCase() === tag.toLowerCase();
+              return (
+                <button
+                  key={tag ?? ':all'}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setActiveTag(tag)}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
+                    active ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-foreground hover:bg-accent'
+                  }`}
+                >
+                  {tag ?? 'All'}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Documents list */}
@@ -182,7 +226,7 @@ export function DocumentsSidebar({
         <div className="p-2 space-y-1">
           {filteredDocuments.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground text-sm">
-              {searchQuery ? 'No documents found' : 'No documents yet'}
+              {searchQuery || activeTag ? 'No documents found' : 'No documents yet'}
             </div>
           ) : (
             filteredDocuments.map((doc) => (
@@ -216,6 +260,18 @@ export function DocumentsSidebar({
                     {snippets.get(doc.id) && (
                       <p className="text-xs text-muted-foreground truncate">{snippets.get(doc.id)}</p>
                     )}
+                    {(doc.tags ?? []).length > 0 && (
+                      <ul aria-label="Tags" className="mt-1 flex max-h-5 flex-wrap gap-1 overflow-hidden">
+                        {(doc.tags ?? []).map((tag) => (
+                          <li
+                            key={tag}
+                            className="max-w-full truncate rounded-full border bg-muted px-1.5 text-[11px] leading-4 text-foreground"
+                          >
+                            {tag}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {formatDistanceToNow(doc.updatedAt, { addSuffix: true })}
                     </p>
@@ -237,6 +293,10 @@ export function DocumentsSidebar({
                     <DropdownMenuItem onClick={() => startRename(doc)}>
                       <Edit2 className="h-4 w-4 mr-2" />
                       Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setTagDoc(doc)}>
+                      <Tag className="h-4 w-4 mr-2" />
+                      Edit tags
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleDuplicate(doc)}>
                       <Copy className="h-4 w-4 mr-2" />
@@ -260,6 +320,18 @@ export function DocumentsSidebar({
           )}
         </div>
       </ScrollArea>
+
+      <TagEditorDialog
+        key={tagDoc?.id ?? 'closed'}
+        open={tagDoc !== null}
+        onOpenChange={(open) => {
+          if (!open) setTagDoc(null);
+        }}
+        documentTitle={tagDoc?.title ?? ''}
+        tags={tagDoc?.tags ?? []}
+        knownTags={allTags}
+        onSave={handleSaveTags}
+      />
 
       {/* Delete confirmation dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

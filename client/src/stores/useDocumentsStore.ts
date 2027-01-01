@@ -1,5 +1,6 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { create } from 'zustand';
+import { normalizeTags } from '@/lib/tags';
 
 // Document interface for IndexedDB
 export interface Document {
@@ -160,7 +161,9 @@ interface DocumentsState {
   getDocument: (id: string) => Promise<Document | undefined>;
   createDocument: (title: string, content?: string) => Promise<Document>;
   /** Add imported documents in one transaction, without opening any of them. */
-  importDocuments: (items: ReadonlyArray<{ title: string; content: string }>) => Promise<Document[]>;
+  importDocuments: (items: ReadonlyArray<{ title: string; content: string; tags?: string[] }>) => Promise<Document[]>;
+  /** Replace a document's tags (cleaned by lib/tags). */
+  setTags: (id: string, tags: string[]) => Promise<void>;
   updateDocument: (id: string, updates: Partial<Document>, options?: UpdateOptions) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   softDeleteDocument: (id: string) => Promise<void>;
@@ -278,7 +281,7 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       content: item.content,
       createdAt: now + index,
       updatedAt: now + index,
-      tags: [],
+      tags: normalizeTags(item.tags),
       isDeleted: false,
     }));
     try {
@@ -293,6 +296,10 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       console.error('Failed to import documents:', error);
       throw error;
     }
+  },
+
+  setTags: async (id, tags) => {
+    await get().updateDocument(id, { tags: normalizeTags(tags) });
   },
 
   updateDocument: async (id: string, updates: Partial<Document>, options: UpdateOptions = {}) => {
@@ -314,6 +321,7 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
         ...doc,
         ...updates,
         ...(typeof updates.title === 'string' ? { title: capTitle(updates.title) } : {}),
+        ...(updates.tags !== undefined ? { tags: normalizeTags(updates.tags) } : {}),
         updatedAt: Date.now(),
       };
       await tx.store.put(updatedDoc);
@@ -469,7 +477,8 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
     return documents.filter(doc => 
       doc.title.toLowerCase().includes(lowerQuery) ||
       doc.content.toLowerCase().includes(lowerQuery) ||
-      doc.tags.some(tag => tag.toLowerCase().includes(lowerQuery))
+      // Records written before tags existed may lack the field.
+      (doc.tags ?? []).some(tag => tag.toLowerCase().includes(lowerQuery))
     );
   },
 }));
