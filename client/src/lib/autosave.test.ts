@@ -164,4 +164,97 @@ describe("createAutosaver", () => {
     await flushPromise;
     expect(autosaver.hasPending()).toBe(false);
   });
+
+  // LOGIC-002 (2027-01-01 audit): the "Changed in another tab" banner paused
+  // new changes but not the write already scheduled, so this tab overwrote
+  // the other tab's edit anyway.
+  it("hold stops a scheduled write and keeps the edit until released", async () => {
+    const { save, autosaver } = setup();
+    autosaver.open("a", "hello");
+    autosaver.change("hello mine");
+    autosaver.hold();
+    await vi.advanceTimersByTimeAsync(5000);
+    await autosaver.flush(); // e.g. the tab is hidden
+    expect(save).not.toHaveBeenCalled();
+    expect(autosaver.hasPending()).toBe(true);
+
+    autosaver.change("hello mine!"); // typing while held is kept, not written
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(save).not.toHaveBeenCalled();
+
+    autosaver.release(); // "Keep mine"
+    await autosaver.flush();
+    expect(save).toHaveBeenCalledExactlyOnceWith("a", "hello mine!");
+  });
+
+  it("discard drops the held edit (Reload)", async () => {
+    const { save, autosaver } = setup();
+    autosaver.open("a", "hello");
+    autosaver.change("hello mine");
+    autosaver.hold();
+    autosaver.discard("theirs");
+    autosaver.release();
+    autosaver.change("theirs");
+    await vi.advanceTimersByTimeAsync(5000);
+    await autosaver.flush();
+    expect(save).not.toHaveBeenCalled();
+    expect(autosaver.hasPending()).toBe(false);
+  });
+
+  // LOGIC-004: a write that failed while the user switched documents used to
+  // drop the edit, although the toast said it was kept.
+  it("keeps a failed write of the previous document and retries it", async () => {
+    const { save, onError, autosaver } = setup();
+    save.mockRejectedValueOnce(new Error("QuotaExceededError"));
+    autosaver.open("a", "a0");
+    autosaver.change("a1");
+    autosaver.open("b", "b0"); // switch: writes a1 to A, which fails
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onError).toHaveBeenCalledWith(expect.any(Error), "a");
+
+    autosaver.change("b1");
+    await autosaver.flush();
+    expect(save.mock.calls).toEqual([
+      ["a", "a1"],
+      ["a", "a1"],
+      ["b", "b1"],
+    ]);
+  });
+
+  // LOGIC-003: a document deleted elsewhere made every later save fail
+  // forever while the toast promised a retry.
+  it("does not retry a write to a document that no longer exists", async () => {
+    const { save, onError, autosaver } = setup();
+    save.mockRejectedValue(new Error("Document not found"));
+    autosaver.open("a", "a0");
+    autosaver.change("a1");
+    await autosaver.flush();
+    expect(onError).toHaveBeenCalledTimes(1);
+    await autosaver.flush();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(autosaver.hasPending()).toBe(false);
+  });
+
+  it("runs writes one at a time, in order", async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const save = vi.fn<(id: string, content: string) => Promise<void>>().mockImplementation(async (id, content) => {
+      order.push(`start ${id}:${content}`);
+      if (content === "a1") await new Promise<void>((r) => (release = r));
+      order.push(`end ${id}:${content}`);
+    });
+    const autosaver = createAutosaver({ save, debounceMs: 500 });
+    autosaver.open("a", "a0");
+    autosaver.change("a1");
+    const first = autosaver.flush();
+    autosaver.change("a2");
+    const second = autosaver.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual(["start a:a1"]);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(["start a:a1", "end a:a1", "start a:a2", "end a:a2"]);
+  });
 });
+

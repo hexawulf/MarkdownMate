@@ -46,6 +46,11 @@ jobs:
           test ! -e dist/public/index.js
           test -z "$(find dist -name '*.map' -print -quit)"
 
+      # The bundle, not the lockfile, decides which DOMPurify users run
+      # (DEPS-001): fail if Monaco's vendored copy or any other one ships.
+      - name: Bundled DOMPurify is the patched package
+        run: node scripts/check-bundled-dompurify.mjs
+
       # The browser is pinned by @playwright/test's exact version in
       # package.json, so this downloads the same build every run. Only chromium:
       # a second WebAssembly download per browser buys little for a smoke test.

@@ -29,6 +29,33 @@ let dbPromise: Promise<IDBPDatabase<DocumentsDB>> | null = null;
 
 export const DB_VERSION = 2;
 
+/**
+ * Longest title kept (INJECTION-004). Titles come from typing, renames and
+ * imported backups; a multi-MB title used to be stored as is and then
+ * processed by the sidebar, search and every export.
+ */
+export const MAX_TITLE_LENGTH = 200;
+const capTitle = (title: string) => title.slice(0, MAX_TITLE_LENGTH);
+
+/**
+ * Thrown by updateDocument() when the stored document changed since the
+ * caller last saw it (another tab wrote in between). LOGIC-002.
+ */
+export class DocumentConflictError extends Error {
+  constructor(public readonly storedUpdatedAt: number) {
+    super('Document changed in another tab');
+    this.name = 'DocumentConflictError';
+  }
+}
+
+export interface UpdateOptions {
+  /**
+   * Write only if the stored document's updatedAt is still this value. The
+   * check and the write happen in the same readwrite transaction.
+   */
+  expectedUpdatedAt?: number;
+}
+
 // Soft-deleted documents older than this are purged on load (MM-05).
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -132,7 +159,9 @@ interface DocumentsState {
   loadTrash: () => Promise<void>;
   getDocument: (id: string) => Promise<Document | undefined>;
   createDocument: (title: string, content?: string) => Promise<Document>;
-  updateDocument: (id: string, updates: Partial<Document>) => Promise<void>;
+  /** Add imported documents in one transaction, without opening any of them. */
+  importDocuments: (items: ReadonlyArray<{ title: string; content: string }>) => Promise<Document[]>;
+  updateDocument: (id: string, updates: Partial<Document>, options?: UpdateOptions) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   softDeleteDocument: (id: string) => Promise<void>;
   restoreDocument: (id: string) => Promise<void>;
@@ -212,7 +241,7 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
   createDocument: async (title: string, content = '') => {
     const newDoc: Document = {
       id: crypto.randomUUID(),
-      title,
+      title: capTitle(title),
       content,
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -223,9 +252,12 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
     try {
       const db = await getDB();
       await db.add('documents', newDoc);
+      // Creating a document does not open it (LOGIC-001). The caller opens it
+      // with the Editor's select path, which switches the open document and
+      // the editor text together. Switching only the store here let the
+      // autosave write the previous document's text into the new one.
       set(state => ({
         documents: [newDoc, ...state.documents],
-        currentDocument: newDoc,
       }));
       broadcast({ type: 'updated', id: newDoc.id, updatedAt: newDoc.updatedAt });
       return newDoc;
@@ -235,7 +267,35 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
     }
   },
 
-  updateDocument: async (id: string, updates: Partial<Document>) => {
+  importDocuments: async (items) => {
+    if (items.length === 0) return [];
+    const now = Date.now();
+    // Imported documents are always new and never overwrite existing ones.
+    // Newest first in the list, like a run of createDocument() calls.
+    const created: Document[] = items.map((item, index) => ({
+      id: crypto.randomUUID(),
+      title: capTitle(item.title || 'Untitled Document'),
+      content: item.content,
+      createdAt: now + index,
+      updatedAt: now + index,
+      tags: [],
+      isDeleted: false,
+    }));
+    try {
+      const db = await getDB();
+      const tx = db.transaction('documents', 'readwrite');
+      for (const doc of created) await tx.store.add(doc);
+      await tx.done;
+      set((state) => ({ documents: [...[...created].reverse(), ...state.documents] }));
+      for (const doc of created) broadcast({ type: 'updated', id: doc.id, updatedAt: doc.updatedAt });
+      return created;
+    } catch (error) {
+      console.error('Failed to import documents:', error);
+      throw error;
+    }
+  },
+
+  updateDocument: async (id: string, updates: Partial<Document>, options: UpdateOptions = {}) => {
     try {
       const db = await getDB();
       // MM-02: read, merge and write in one readwrite transaction so a
@@ -246,9 +306,14 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
         await tx.done;
         throw new Error('Document not found');
       }
+      if (options.expectedUpdatedAt !== undefined && doc.updatedAt !== options.expectedUpdatedAt) {
+        await tx.done;
+        throw new DocumentConflictError(doc.updatedAt);
+      }
       const updatedDoc = {
         ...doc,
         ...updates,
+        ...(typeof updates.title === 'string' ? { title: capTitle(updates.title) } : {}),
         updatedAt: Date.now(),
       };
       await tx.store.put(updatedDoc);
@@ -266,7 +331,8 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       });
       broadcast({ type: 'updated', id, updatedAt: updatedDoc.updatedAt });
     } catch (error) {
-      console.error('Failed to update document:', error);
+      // A conflict is an expected outcome the caller handles, not a failure.
+      if (!(error instanceof DocumentConflictError)) console.error('Failed to update document:', error);
       throw error;
     }
   },

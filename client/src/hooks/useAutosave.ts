@@ -10,7 +10,10 @@ interface UseAutosaveOptions {
   /** The content currently in the editor. */
   content: string;
   debounceMs?: number;
-  /** When true, pending writes are suspended (e.g. an unresolved external change). */
+  /**
+   * When true, nothing is written for the open document (e.g. "Changed in
+   * another tab" waits for the user). Edits are kept, not dropped.
+   */
   paused?: boolean;
   /** Called after a successful write of the document that is still open. */
   onSave?: () => void;
@@ -20,7 +23,7 @@ interface UseAutosaveOptions {
    * here, or the only signal is a console error and the edit can be lost when
    * the tab closes. Falls back to console.error when not provided.
    */
-  onError?: (error: unknown) => void;
+  onError?: (error: unknown, documentId: string) => void;
 }
 
 export function useAutosave({
@@ -34,6 +37,16 @@ export function useAutosave({
 }: UseAutosaveOptions) {
   const updateDocument = useDocumentsStore((state) => state.updateDocument);
 
+  // The updatedAt this tab last saw for the open document. A write is only
+  // allowed if the stored document still has it, so an edit from another tab
+  // that lands between this tab's keystroke and its write is never
+  // overwritten silently; the write fails with DocumentConflictError and the
+  // caller asks the user (LOGIC-002).
+  const expectedUpdatedAt = (id: string): number | undefined => {
+    const { currentDocument } = useDocumentsStore.getState();
+    return currentDocument?.id === id ? currentDocument.updatedAt : undefined;
+  };
+
   // Latest values for the callbacks the long-lived autosaver holds on to.
   const latest = useRef({ documentId, onSave, onError, updateDocument });
   latest.current = { documentId, onSave, onError, updateDocument };
@@ -42,13 +55,20 @@ export function useAutosave({
   if (autosaverRef.current === null) {
     autosaverRef.current = createAutosaver({
       debounceMs,
-      save: (id, text) => latest.current.updateDocument(id, { content: text }),
+      save: (id, text) =>
+        latest.current.updateDocument(
+          id,
+          { content: text },
+          // Only the open document is checked; an edit flushed on a switch
+          // goes to its document as before.
+          { expectedUpdatedAt: id === latest.current.documentId ? expectedUpdatedAt(id) : undefined },
+        ),
       onSaved: (id) => {
         if (id === latest.current.documentId) latest.current.onSave?.();
       },
-      onError: (error) => {
+      onError: (error, id) => {
         if (latest.current.onError) {
-          latest.current.onError(error);
+          latest.current.onError(error, id);
         } else {
           console.error('Failed to autosave:', error);
         }
@@ -59,7 +79,9 @@ export function useAutosave({
 
   useEffect(() => {
     autosaver.open(documentId, storedContent);
-    if (!paused) autosaver.change(content);
+    if (paused) autosaver.hold();
+    else autosaver.release();
+    autosaver.change(content);
     // `storedContent` only matters at the moment a document is opened; later
     // updates of it are the autosaver's own writes coming back from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,6 +107,8 @@ export function useAutosave({
 
   const saveNow = useCallback(() => autosaver.flush(), [autosaver]);
   const hasPending = useCallback(() => autosaver.hasPending(), [autosaver]);
+  /** Drop the held edit; `stored` is the text now in storage (Reload). */
+  const discardPending = useCallback((stored: string) => autosaver.discard(stored), [autosaver]);
 
-  return { saveNow, hasPending };
+  return { saveNow, hasPending, discardPending };
 }

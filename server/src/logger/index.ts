@@ -27,8 +27,13 @@ const logger = winston.createLogger({
   ),
   defaultMeta: { service: 'markdownmate' },
   transports: [
+    // Bounded: at most 5 files of 10 MB (LOGGING-001). `tailable` keeps the
+    // newest entries in LOG_FILE itself, so tools that tail it keep working.
     new winston.transports.File({
       filename: centralizedLogFile,
+      maxsize: 10 * 1024 * 1024,
+      maxFiles: 5,
+      tailable: true,
     }),
   ],
 });

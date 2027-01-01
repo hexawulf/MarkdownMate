@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useDocumentsStore, type Document } from '@/stores/useDocumentsStore';
+import { MAX_TITLE_LENGTH, useDocumentsStore, type Document } from '@/stores/useDocumentsStore';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
@@ -198,6 +198,8 @@ export function DocumentsSidebar({
                     }}
                     onClick={(e) => e.stopPropagation()}
                     autoFocus
+                    maxLength={MAX_TITLE_LENGTH}
+                    aria-label="Document title"
                     className="h-6 text-sm"
                   />
                 ) : (

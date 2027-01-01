@@ -5,7 +5,7 @@ import { type AddressInfo } from "net";
 import { type Server } from "http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { attachErrorHandler, createApp } from "./app";
-import { CLIENT_ROUTES, serveStatic } from "./static";
+import { CLIENT_ROUTES, isClientRoute, serveStatic } from "./static";
 
 const SHELL = "<!DOCTYPE html><html><body><div id=\"root\"></div></body></html>";
 
@@ -196,5 +196,67 @@ describe("client routes", () => {
     );
     const declared = [...appSource.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]);
     expect(declared.sort()).toEqual([...CLIENT_ROUTES].sort());
+  });
+});
+
+// INJECTION-002 (2027-01-01 audit): trailing slashes used to be stripped with
+// /\/+$/, which V8 retries at every slash, so the cost grew with the square of
+// the path length. A 16 KB request path of slashes blocked the event loop for
+// ~160 ms and 64 KB for ~2.5 s. The strip must stay linear.
+describe("isClientRoute", () => {
+  it("strips trailing slashes", () => {
+    expect(isClientRoute("/")).toBe(true);
+    expect(isClientRoute("/editor")).toBe(true);
+    expect(isClientRoute("/editor///")).toBe(true);
+    expect(isClientRoute("//")).toBe(false);
+    expect(isClientRoute("/nope/")).toBe(false);
+  });
+
+  it("stays linear on a long run of slashes", () => {
+    const path = "/" + "/".repeat(64_000) + "b";
+    const start = performance.now();
+    expect(isClientRoute(path)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+});
+
+// LOGGING-001 (2027-01-01 audit): a client that closes the connection while
+// the app shell is being sent is not a server error. It used to reach the
+// error handler as a 500 and land in the log with a stack trace, one line per
+// aborted request, in a file that never rotated.
+describe("aborted requests", () => {
+  it("are not reported as server errors", async () => {
+    const net = await import("net");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "markdownmate-abort-"));
+    const publicDir = path.join(dir, "public");
+    fs.mkdirSync(path.join(publicDir, "assets"), { recursive: true });
+    // A large shell makes the send outlive the client.
+    fs.writeFileSync(path.join(publicDir, "index.html"), SHELL + " ".repeat(8 * 1024 * 1024));
+    fs.writeFileSync(path.join(publicDir, "assets", "big-abc.js"), " ".repeat(8 * 1024 * 1024));
+    fs.writeFileSync(path.join(publicDir, "big.txt"), " ".repeat(8 * 1024 * 1024));
+    const errors: number[] = [];
+    const app = createApp();
+    serveStatic(app, publicDir);
+    attachErrorHandler(app, (status) => errors.push(status));
+    const srv = app.listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => srv.once("listening", resolve));
+    const { port } = srv.address() as AddressInfo;
+
+    for (const route of ["/", "/editor", "/nope", "/assets/big-abc.js", "/big.txt"]) {
+      await new Promise<void>((resolve) => {
+        const socket = net.connect(port, "127.0.0.1", () => {
+          socket.write(`GET ${route} HTTP/1.1\r\nHost: localhost\r\n\r\n`);
+        });
+        // Close as soon as the first bytes arrive, mid-response.
+        socket.once("data", () => {
+          socket.destroy();
+          resolve();
+        });
+      });
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(errors).toEqual([]);
   });
 });

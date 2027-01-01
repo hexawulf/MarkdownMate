@@ -73,3 +73,57 @@ describe("buildHtmlDocument", () => {
     expect(doc).toContain(".token.keyword");
   });
 });
+
+// INJECTION-004 (2027-01-01 audit): the edge trim /^[.\s-]+|[.\s-]+$/ ran on
+// the whole title and backtracked quadratically: 80,000 ".-" pairs took 20 s,
+// and a multi-MB title hung "Export all" for good.
+describe("INJECTION-004: safeFileName stays linear", () => {
+  it("handles a huge title of dots and hyphens quickly", () => {
+    const title = "x" + ".-".repeat(80_000) + "x";
+    const start = performance.now();
+    const name = safeFileName(title);
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(name.length).toBeLessThanOrEqual(120);
+    expect(name.startsWith("x")).toBe(true);
+  });
+
+  it("keeps the old trimming rules", () => {
+    expect(safeFileName(" .-draft-. ")).toBe("draft");
+    expect(safeFileName("a".repeat(119) + ".b")).toBe("a".repeat(119));
+    expect(safeFileName("-".repeat(5000))).toBe("Untitled");
+  });
+});
+
+// WEB-001 (2027-01-01 audit): an exported file opened from disk had no CSP,
+// so nothing backed up the sanitizer and remote content loaded with the
+// file's path as referrer.
+describe("WEB-001: exported HTML carries its own policy", () => {
+  const doc = () => buildHtmlDocument("t", "<p>body</p>", katexVersion);
+  const csp = () => /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(doc())?.[1] ?? "";
+
+  it("has a CSP meta tag before any stylesheet link", () => {
+    expect(csp()).not.toBe("");
+    expect(doc().indexOf("Content-Security-Policy")).toBeLessThan(doc().indexOf("<link"));
+  });
+
+  it("allows no scripts, frames, forms or plugins", () => {
+    const directives = Object.fromEntries(
+      csp()
+        .split(";")
+        .map((d) => d.trim().split(/\s+/))
+        .map(([name, ...values]) => [name, values]),
+    );
+    expect(directives["default-src"]).toEqual(["'none'"]);
+    expect(directives["script-src"]).toBeUndefined();
+    expect(directives["form-action"]).toEqual(["'none'"]);
+    expect(directives["base-uri"]).toEqual(["'none'"]);
+    expect(directives["style-src"]).toEqual(["'unsafe-inline'", "https://cdn.jsdelivr.net"]);
+    expect(directives["font-src"]).toEqual(["https://cdn.jsdelivr.net"]);
+    expect(directives["img-src"]).toEqual(["https:", "data:"]);
+  });
+
+  it("sends no referrer", () => {
+    expect(doc()).toContain('<meta name="referrer" content="no-referrer">');
+  });
+});
+

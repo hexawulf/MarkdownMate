@@ -11,8 +11,15 @@ export const CLIENT_ROUTES = ["/", "/editor"] as const;
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
-function isClientRoute(requestPath: string): boolean {
-  const normalized = requestPath.length > 1 ? requestPath.replace(/\/+$/, "") : requestPath;
+export function isClientRoute(requestPath: string): boolean {
+  // Strip trailing slashes with a loop, not /\/+$/: that regex is retried at
+  // every slash, so a long run of them cost O(n^2) per request (INJECTION-002).
+  // Same result as before: a path longer than "/" loses every trailing slash.
+  let end = requestPath.length;
+  if (end > 1) {
+    while (end > 0 && requestPath.charCodeAt(end - 1) === 47 /* "/" */) end--;
+  }
+  const normalized = requestPath.slice(0, end);
   return (CLIENT_ROUTES as readonly string[]).includes(normalized);
 }
 
@@ -63,7 +70,11 @@ export function serveStatic(app: Express, publicDir: string) {
     res.status(isClientRoute(req.path) ? 200 : 404);
     res.setHeader("Cache-Control", "no-cache");
     res.sendFile(indexPath, (err) => {
-      if (err) next(err);
+      if (!err) return;
+      // The client went away mid-send (closed tab, dropped connection). That
+      // is not a server error: do not log it as a 500 (LOGGING-001).
+      if ((err as NodeJS.ErrnoException).code === "ECONNABORTED" || req.destroyed) return;
+      next(err);
     });
   });
 }

@@ -1,24 +1,42 @@
 import { saveAs } from 'file-saver';
-import { markdownToHtml } from './markdown';
+import { renderMarkdown } from './renderMarkdown';
 
 const FALLBACK_FILE_NAME = 'Untitled';
 // Reserved device names on Windows; a file called "con.md" cannot be created there.
 const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
+// Characters trimmed from both ends of a file name. After the whitespace
+// collapse below, every whitespace character is a plain space.
+const isEdgeJunk = (ch: string) => ch === '.' || ch === ' ' || ch === '-';
+
+/**
+ * Trim dots, spaces and hyphens from both ends in one linear pass. The
+ * anchored regex this replaces (/^[.\s-]+|[.\s-]+$/g) backtracked
+ * quadratically: a title of 80,000 ".-" pairs took 20 s (INJECTION-004).
+ */
+function trimEdges(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isEdgeJunk(text[start])) start++;
+  while (end > start && isEdgeJunk(text[end - 1])) end--;
+  return text.slice(start, end);
+}
+
 /**
  * Turn a document title into a file name that is valid on Windows, macOS and Linux.
  */
 export function safeFileName(title: string): string {
-  const cleaned = title
+  const replaced = title
+    // Only the first 120 characters can survive, so never scan megabytes of
+    // a crafted title. The extra room absorbs leading junk that is trimmed.
+    .slice(0, 4096)
     // Path separators, characters Windows forbids, and control characters
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-')
-    .replace(/\s+/g, ' ')
-    // Windows drops trailing dots and spaces; leading dots hide the file on Unix
-    .replace(/^[.\s-]+|[.\s-]+$/g, '')
-    .slice(0, 120)
-    // The cap can cut right after a dot, space or hyphen, so strip the end again.
-    .replace(/[.\s-]+$/, '');
+    .replace(/\s+/g, ' ');
+  // Windows drops trailing dots and spaces; leading dots hide the file on Unix.
+  // The 120 cap can cut right after a dot, space or hyphen, so trim again.
+  const cleaned = trimEdges(trimEdges(replaced).slice(0, 120));
 
   if (!cleaned || RESERVED_NAMES.test(cleaned)) return FALLBACK_FILE_NAME;
   return cleaned;
@@ -49,6 +67,19 @@ const KATEX_CSS_INTEGRITY: Record<string, string> = {
   '0.19.1': 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG',
 };
 
+// Policy for the exported file (WEB-001). It is opened from disk, outside the
+// app's server headers, so it carries its own: no scripts, frames, forms or
+// plugins; styles inline plus the pinned KaTeX stylesheet and its fonts;
+// images over https or data: like the app's preview.
+const EXPORT_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline' https://cdn.jsdelivr.net",
+  'font-src https://cdn.jsdelivr.net',
+  'img-src https: data:',
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
 export function buildHtmlDocument(title: string, html: string, katexVersion: string): string {
   const integrity = KATEX_CSS_INTEGRITY[katexVersion];
   if (!integrity) {
@@ -62,6 +93,8 @@ export function buildHtmlDocument(title: string, html: string, katexVersion: str
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
+  <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
+  <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css" integrity="${integrity}" crossorigin="anonymous">
   <style>
     * {
@@ -228,7 +261,8 @@ export async function exportAsHtml(title: string, content: string) {
   // KaTeX is already loaded with the rendering pipeline; importing it here
   // lazily keeps it out of the initial bundle.
   const [html, { version: katexVersion }] = await Promise.all([
-    markdownToHtml(content),
+    // Same time-boxed worker as the preview (INJECTION-001), on its own queue.
+    renderMarkdown(content, {}, 'export'),
     import('katex'),
   ]);
   const blob = new Blob([buildHtmlDocument(title, html, katexVersion)], { type: 'text/html;charset=utf-8' });

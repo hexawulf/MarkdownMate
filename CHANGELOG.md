@@ -24,6 +24,7 @@ No change to stored documents: the IndexedDB schema stays at version 2.
 
 ### Security
 - Raise the `monaco-editor` → `dompurify` override from 3.4.18 to 3.5.1 (GHSA-hrxw-jjj6-2g2j, high). This turns the CI `npm audit --audit-level=high` gate green again.
+- *Correction (2027-01-01 audit, DEPS-001):* the override changed the lockfile but not the bundle. Monaco 0.58 imports its own vendored DOMPurify 3.4.17, which is what 4.0.1 shipped. It was not exploitable (both advisories need `SAFE_FOR_TEMPLATES`, which Monaco never sets). 5.0.0 ships the patched package and checks the bundle.
 
 ## [4.0.0] - 2026-11-30
 

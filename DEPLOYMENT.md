@@ -38,9 +38,14 @@ MarkdownMate v2.0+ is designed for self-hosted deployment. All instructions assu
 
 PM2 is a production process manager for Node.js applications.
 
-1. **Install PM2 globally:**
+1. **Install PM2 as your own user, pinned to a version.** Do not install it globally with root rights:
+   it runs the package and everything it pulls in as root. A user-level prefix keeps the
+   install out of root's hands, `--ignore-scripts` stops install scripts from running, and the
+   version pin means you install the release you checked, not whatever is newest today:
    ```bash
-   sudo npm install -g pm2
+   npm config set prefix "$HOME/.npm-global"
+   export PATH="$HOME/.npm-global/bin:$PATH"   # add this line to ~/.bashrc or ~/.zshrc too
+   npm install -g --ignore-scripts pm2@7.1.4
    ```
 
 2. **The included `ecosystem.config.cjs` runs `dist/index.js` directly:**
@@ -67,8 +72,12 @@ PM2 is a production process manager for Node.js applications.
    ```bash
    pm2 start ecosystem.config.cjs
    pm2 save
-   pm2 startup  # Follow instructions to enable autostart
    ```
+
+   For start at boot, prefer the systemd unit in Option 2: it runs the app as a normal user
+   (`User=`) and needs no pm2 daemon as root. If you use `pm2 startup` instead, it prints a
+   `sudo` command that installs a root-owned service. Read that command before you run it, and
+   check that it passes `-u <your user>` so pm2 itself runs as that user.
 
 4. **Manage the application:**
    ```bash
