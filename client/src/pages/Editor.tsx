@@ -13,7 +13,7 @@ import { SplitView, type ViewMode } from '@/modules/editor/SplitView';
 import { StatusBar } from '@/modules/editor/StatusBar';
 import { Button } from '@/components/ui/button';
 import { useAutosave } from '@/hooks/useAutosave';
-import { useKeyboardShortcuts, createEditorShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useKeyboardShortcuts, createEditorShortcuts, formatShortcut } from '@/hooks/useKeyboardShortcuts';
 import { exportAsMarkdown, exportAsHtml, exportAsPdf } from '@/lib/export';
 import { exportAllDocuments, readImportFiles, ensurePersistentStorage } from '@/lib/backup';
 import {
@@ -34,7 +34,6 @@ import {
 import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft, Code, Eye, Columns } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
-import { formatShortcut } from '@/hooks/useKeyboardShortcuts';
 import { AboutModal } from '@/modules/about';
 
 // Sync scroll is on by default and remembered per browser. localStorage can be

@@ -1,6 +1,5 @@
 import { Editor, loader } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/useTheme';
-import { useRef } from 'react';
 import type { editor } from 'monaco-editor';
 import * as monaco from 'monaco-editor';
 
@@ -129,10 +128,7 @@ export function EditorPane({
   wordWrap = true,
 }: EditorPaneProps) {
   const { theme } = useTheme();
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
-
   const handleEditorDidMount = (editor: editor.IStandaloneCodeEditor) => {
-    editorRef.current = editor;
     onEditorReady?.(editor);
 
     // Track cursor position
