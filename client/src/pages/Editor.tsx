@@ -19,7 +19,6 @@ import { exportAsMarkdown, exportAsHtml, exportAsPdf } from '@/lib/export';
 import { exportAllDocuments, readImportFiles, ensurePersistentStorage } from '@/lib/backup';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -36,29 +35,8 @@ import { Download, Settings, Moon, Sun, HelpCircle, Info, PanelLeft } from 'luci
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
 import { AboutModal } from '@/modules/about';
-
-// Sync scroll is on by default and remembered per browser. localStorage can be
-// unavailable (private mode, blocked storage), so every access is guarded and
-// falls back to the default.
-const SYNC_SCROLL_KEY = 'markdownmate:syncScroll';
-
-function readSyncScroll(): boolean {
-  try {
-    const v = localStorage.getItem(SYNC_SCROLL_KEY);
-    if (v === null) return true;
-    return v !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function writeSyncScroll(value: boolean): void {
-  try {
-    localStorage.setItem(SYNC_SCROLL_KEY, value ? 'true' : 'false');
-  } catch {
-    // Ignore: a blocked localStorage just means the setting is not persisted.
-  }
-}
+import { SettingsDialog } from '@/modules/settings/SettingsDialog';
+import { DEFAULT_SETTINGS, readSettings, writeSetting, type EditorSettings } from '@/lib/settings';
 
 export default function Editor() {
   const { documents, loadDocuments, createDocument, importDocuments, restoreDocument, currentDocument, setCurrentDocument, hasLoadedInitialDocuments, getDocument, dbBlocked } = useDocumentsStore();
@@ -73,12 +51,18 @@ export default function Editor() {
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   // MM-12: below the md breakpoint the sidebar is a slide-over panel.
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [fontSize, setFontSize] = useState(14);
-  const [wordWrap, setWordWrap] = useState(true);
-  const [syncScroll, setSyncScroll] = useState(readSyncScroll);
-  const handleSyncScrollChange = useCallback((value: boolean) => {
-    setSyncScroll(value);
-    writeSyncScroll(value);
+  // Editor settings, remembered per browser (lib/settings.ts).
+  const [settings, setSettings] = useState<EditorSettings>(readSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const handleSettingChange = useCallback(<K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+    writeSetting(key, value);
+  }, []);
+  const handleResetSettings = useCallback(() => {
+    setSettings(DEFAULT_SETTINGS);
+    for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof EditorSettings)[]) {
+      writeSetting(key, DEFAULT_SETTINGS[key]);
+    }
   }, []);
   // MM-02: set when another tab changed the open document while this tab has an
   // unsaved edit. Autosave is paused until the user chooses.
@@ -87,7 +71,7 @@ export default function Editor() {
   // deleted it. Nothing is written until the user picks what to do.
   const [openDocRemoved, setOpenDocRemoved] = useState<'trashed' | 'deleted' | null>(null);
   
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, setTheme } = useTheme();
   const { toast } = useToast();
 
   const handleSelectDocument = useCallback((doc: Document) => {
@@ -496,43 +480,17 @@ export default function Editor() {
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 sm:w-auto sm:px-2.5" aria-label="Settings">
-                <Settings className="h-4 w-4 sm:mr-1.5" />
-                <span className="hidden sm:inline">Settings</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <div className="p-2">
-                <label className="text-sm font-medium">Font Size: {fontSize}px</label>
-                <input
-                  type="range"
-                  min="10"
-                  max="24"
-                  value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={wordWrap}
-                onCheckedChange={setWordWrap}
-              >
-                Word Wrap
-              </DropdownMenuCheckboxItem>
-              {/* Sync scroll only matters in split view, which is not offered
-                  below md; hide the toggle there. */}
-              <DropdownMenuCheckboxItem
-                checked={syncScroll}
-                onCheckedChange={handleSyncScrollChange}
-                className="hidden md:flex"
-              >
-                Sync Scroll
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings className="h-4 w-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Settings</span>
+          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -658,9 +616,11 @@ export default function Editor() {
             onChange={handleContentChange}
             viewMode={viewMode}
             onCursorChange={(line, column) => setCursorPosition({ line, column })}
-            fontSize={fontSize}
-            wordWrap={wordWrap}
-            syncScroll={syncScroll}
+            fontSize={settings.fontSize}
+            wordWrap={settings.wordWrap}
+            lineNumbers={settings.lineNumbers}
+            minimap={settings.minimap}
+            syncScroll={settings.syncScroll}
           />
           
           <StatusBar
@@ -693,6 +653,16 @@ export default function Editor() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        settings={settings}
+        onChange={handleSettingChange}
+        onReset={handleResetSettings}
+        theme={theme}
+        onThemeChange={setTheme}
+      />
 
       {/* About modal */}
       <AboutModal open={aboutDialogOpen} onClose={() => setAboutDialogOpen(false)} />

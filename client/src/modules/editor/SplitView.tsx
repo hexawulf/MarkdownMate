@@ -26,6 +26,8 @@ interface SplitViewProps {
   onCursorChange?: (line: number, column: number) => void;
   fontSize?: number;
   wordWrap?: boolean;
+  lineNumbers?: boolean;
+  minimap?: boolean;
   syncScroll?: boolean;
 }
 
@@ -36,6 +38,8 @@ export function SplitView({
   onCursorChange,
   fontSize = 14,
   wordWrap = true,
+  lineNumbers = true,
+  minimap = false,
   syncScroll = true,
 }: SplitViewProps) {
   // MM-06: there is a single EditorPane (one Monaco instance) that is never
@@ -63,6 +67,8 @@ export function SplitView({
         onEditorReady={setEditorInstance}
         fontSize={fontSize}
         wordWrap={wordWrap}
+        lineNumbers={lineNumbers}
+        minimap={minimap}
       />
     </Suspense>
   );

@@ -117,6 +117,8 @@ interface EditorPaneProps {
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
   fontSize?: number;
   wordWrap?: boolean;
+  lineNumbers?: boolean;
+  minimap?: boolean;
 }
 
 export function EditorPane({ 
@@ -126,6 +128,8 @@ export function EditorPane({
   onEditorReady,
   fontSize = 14,
   wordWrap = true,
+  lineNumbers = true,
+  minimap = false,
 }: EditorPaneProps) {
   const { theme } = useTheme();
   const handleEditorDidMount = (editor: editor.IStandaloneCodeEditor) => {
@@ -156,8 +160,8 @@ export function EditorPane({
           fontSize,
           fontFamily: 'ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace',
           wordWrap: wordWrap ? 'on' : 'off',
-          minimap: { enabled: false },
-          lineNumbers: 'on',
+          minimap: { enabled: minimap },
+          lineNumbers: lineNumbers ? 'on' : 'off',
           scrollBeyondLastLine: false,
           automaticLayout: true,
           padding: { top: 16, bottom: 16 },
