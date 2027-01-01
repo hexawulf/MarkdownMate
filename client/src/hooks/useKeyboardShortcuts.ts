@@ -46,6 +46,7 @@ export const createEditorShortcuts = (actions: {
   onSave: () => void;
   onExport: () => void;
   onHelp: () => void;
+  onCommandPalette: () => void;
 }): KeyboardShortcut[] => [
   {
     key: 's',
@@ -64,6 +65,12 @@ export const createEditorShortcuts = (actions: {
     ctrlOrCmd: true,
     action: actions.onHelp,
     description: 'Show help',
+  },
+  {
+    key: 'k',
+    ctrlOrCmd: true,
+    action: actions.onCommandPalette,
+    description: 'Command palette: find a document or a command',
   },
 ];
 
