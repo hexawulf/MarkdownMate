@@ -23,6 +23,7 @@ import {
 import { FileText, Plus, Search, MoreVertical, Trash2, Copy, Edit2, RotateCcw } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { documentSnippet } from '@/lib/snippet';
 import {
   Dialog,
   DialogContent,
@@ -87,6 +88,13 @@ export function DocumentsSidebar({
   const filteredDocuments = useMemo(() => {
     return searchQuery ? searchDocuments(searchQuery) : documents;
   }, [searchQuery, searchDocuments, documents]);
+
+  // One-line text preview per row; recomputed only when a document changes.
+  const snippets = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const doc of filteredDocuments) map.set(doc.id, documentSnippet(doc.content));
+    return map;
+  }, [filteredDocuments]);
 
   const handleDelete = async () => {
     if (!documentToDelete) return;
@@ -205,6 +213,9 @@ export function DocumentsSidebar({
                 ) : (
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{doc.title}</p>
+                    {snippets.get(doc.id) && (
+                      <p className="text-xs text-muted-foreground truncate">{snippets.get(doc.id)}</p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {formatDistanceToNow(doc.updatedAt, { addSuffix: true })}
                     </p>
