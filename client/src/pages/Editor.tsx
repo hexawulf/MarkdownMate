@@ -21,7 +21,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -499,23 +501,30 @@ export default function Editor() {
                 <span className="hidden sm:inline">Export</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                This document
+              </DropdownMenuLabel>
               <DropdownMenuItem onClick={handleExportMarkdown}>
                 Export as Markdown (.md)
+                <DropdownMenuShortcut aria-hidden="true" className="opacity-100 text-muted-foreground">{formatShortcut(shortcuts.find((sc) => sc.key === 'e')!)}</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportHtml}>
                 Export as HTML
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportPdf}>
+                Print to PDF
+                <DropdownMenuShortcut aria-hidden="true" className="opacity-100 text-muted-foreground">{formatShortcut({ key: 'p', ctrlOrCmd: true, action: () => {}, description: '' })}</DropdownMenuShortcut>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                All documents
+              </DropdownMenuLabel>
               <DropdownMenuItem onClick={handleExportAll}>
                 Export all (.zip backup)
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleImportClick}>
                 Import (.md or .zip)
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleExportPdf}>
-                Print to PDF
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
