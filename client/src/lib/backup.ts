@@ -8,6 +8,7 @@
 import { saveAs } from 'file-saver';
 import { safeFileName } from './export';
 import type { Document } from '@/stores/useDocumentsStore';
+import { normalizeTags } from './tags';
 
 export interface ManifestEntry {
   id: string;
@@ -79,6 +80,8 @@ export async function exportAllDocuments(docs: Document[]): Promise<void> {
 export interface ImportedDoc {
   title: string;
   content: string;
+  /** From a backup manifest; already cleaned (lib/tags). */
+  tags?: string[];
 }
 
 // Import size limits. A small crafted "backup" (or one giant .md) used to be
@@ -229,7 +232,12 @@ async function parseZipWithBudget(blob: Blob | ArrayBuffer | Uint8Array, budget:
     for (const entry of entries) {
       const f = zip.file(entry.file);
       if (!f) continue;
-      docs.push({ title: entry.title, content: await readZipEntryText(f, budget) });
+      docs.push({
+        title: entry.title,
+        content: await readZipEntryText(f, budget),
+        // Untrusted: keep only well-formed tags.
+        tags: normalizeTags((entry as { tags?: unknown }).tags),
+      });
     }
     return docs;
   }

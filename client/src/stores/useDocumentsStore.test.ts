@@ -2,7 +2,7 @@
 // Store tests (MM step 0 harness check + MM-02/MM-05 coverage added later).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
-import { MAX_TITLE_LENGTH, useDocumentsStore, __resetDbForTests } from "./useDocumentsStore";
+import { MAX_TITLE_LENGTH, useDocumentsStore, __resetDbForTests, type Document } from "./useDocumentsStore";
 
 // Reset the in-memory IndexedDB and the zustand store between tests so each
 // test starts from an empty database.
@@ -129,5 +129,27 @@ describe("importDocuments", () => {
     expect(state.documents).toHaveLength(4);
     for (const d of created) expect((await state.getDocument(d.id))?.content).toBe(d.content);
     expect(new Set(created.map((d) => d.id)).size).toBe(3);
+  });
+});
+
+describe("tags", () => {
+  it("setTags stores a cleaned list and search finds it", async () => {
+    const doc = await useDocumentsStore.getState().createDocument("Doc", "body");
+    await useDocumentsStore.getState().setTags(doc.id, ["Work", " work ", "", "Ideas"]);
+    expect((await useDocumentsStore.getState().getDocument(doc.id))?.tags).toEqual(["Work", "Ideas"]);
+    expect(useDocumentsStore.getState().searchDocuments("idea").map((d) => d.id)).toEqual([doc.id]);
+  });
+
+  it("importDocuments keeps imported tags", async () => {
+    const [created] = await useDocumentsStore.getState().importDocuments([{ title: "T", content: "c", tags: ["a", "a", "b"] }]);
+    expect(created.tags).toEqual(["a", "b"]);
+  });
+
+  it("search does not crash on a record without tags (older data)", async () => {
+    useDocumentsStore.setState({
+      documents: [{ id: "x", title: "Old", content: "", createdAt: 0, updatedAt: 0 } as unknown as Document],
+    });
+    expect(useDocumentsStore.getState().searchDocuments("old")).toHaveLength(1);
+    expect(useDocumentsStore.getState().searchDocuments("nothing-matches")).toHaveLength(0);
   });
 });
