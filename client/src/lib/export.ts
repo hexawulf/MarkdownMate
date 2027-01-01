@@ -5,20 +5,38 @@ const FALLBACK_FILE_NAME = 'Untitled';
 // Reserved device names on Windows; a file called "con.md" cannot be created there.
 const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
+// Characters trimmed from both ends of a file name. After the whitespace
+// collapse below, every whitespace character is a plain space.
+const isEdgeJunk = (ch: string) => ch === '.' || ch === ' ' || ch === '-';
+
+/**
+ * Trim dots, spaces and hyphens from both ends in one linear pass. The
+ * anchored regex this replaces (/^[.\s-]+|[.\s-]+$/g) backtracked
+ * quadratically: a title of 80,000 ".-" pairs took 20 s (INJECTION-004).
+ */
+function trimEdges(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isEdgeJunk(text[start])) start++;
+  while (end > start && isEdgeJunk(text[end - 1])) end--;
+  return text.slice(start, end);
+}
+
 /**
  * Turn a document title into a file name that is valid on Windows, macOS and Linux.
  */
 export function safeFileName(title: string): string {
-  const cleaned = title
+  const replaced = title
+    // Only the first 120 characters can survive, so never scan megabytes of
+    // a crafted title. The extra room absorbs leading junk that is trimmed.
+    .slice(0, 4096)
     // Path separators, characters Windows forbids, and control characters
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-')
-    .replace(/\s+/g, ' ')
-    // Windows drops trailing dots and spaces; leading dots hide the file on Unix
-    .replace(/^[.\s-]+|[.\s-]+$/g, '')
-    .slice(0, 120)
-    // The cap can cut right after a dot, space or hyphen, so strip the end again.
-    .replace(/[.\s-]+$/, '');
+    .replace(/\s+/g, ' ');
+  // Windows drops trailing dots and spaces; leading dots hide the file on Unix.
+  // The 120 cap can cut right after a dot, space or hyphen, so trim again.
+  const cleaned = trimEdges(trimEdges(replaced).slice(0, 120));
 
   if (!cleaned || RESERVED_NAMES.test(cleaned)) return FALLBACK_FILE_NAME;
   return cleaned;

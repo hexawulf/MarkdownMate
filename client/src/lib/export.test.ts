@@ -73,3 +73,23 @@ describe("buildHtmlDocument", () => {
     expect(doc).toContain(".token.keyword");
   });
 });
+
+// INJECTION-004 (2027-01-01 audit): the edge trim /^[.\s-]+|[.\s-]+$/ ran on
+// the whole title and backtracked quadratically: 80,000 ".-" pairs took 20 s,
+// and a multi-MB title hung "Export all" for good.
+describe("INJECTION-004: safeFileName stays linear", () => {
+  it("handles a huge title of dots and hyphens quickly", () => {
+    const title = "x" + ".-".repeat(80_000) + "x";
+    const start = performance.now();
+    const name = safeFileName(title);
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(name.length).toBeLessThanOrEqual(120);
+    expect(name.startsWith("x")).toBe(true);
+  });
+
+  it("keeps the old trimming rules", () => {
+    expect(safeFileName(" .-draft-. ")).toBe("draft");
+    expect(safeFileName("a".repeat(119) + ".b")).toBe("a".repeat(119));
+    expect(safeFileName("-".repeat(5000))).toBe("Untitled");
+  });
+});

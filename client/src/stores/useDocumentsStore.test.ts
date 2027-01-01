@@ -2,7 +2,7 @@
 // Store tests (MM step 0 harness check + MM-02/MM-05 coverage added later).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
-import { useDocumentsStore, __resetDbForTests } from "./useDocumentsStore";
+import { MAX_TITLE_LENGTH, useDocumentsStore, __resetDbForTests } from "./useDocumentsStore";
 
 // Reset the in-memory IndexedDB and the zustand store between tests so each
 // test starts from an empty database.
@@ -94,5 +94,20 @@ describe("updateDocument on a trashed document", () => {
     const fresh = await useDocumentsStore.getState().getDocument(doc.id);
     expect(fresh?.isDeleted).toBe(true);
     expect(fresh?.content).toBe("draft + last edit");
+  });
+});
+
+// INJECTION-004 (2027-01-01 audit): titles had no length limit, so an
+// imported manifest or a pasted rename could store a multi-MB title that the
+// sidebar, search and every export then had to process.
+describe("INJECTION-004: titles are capped", () => {
+  it("cuts long titles on create and on rename", async () => {
+    const store = useDocumentsStore.getState();
+    const doc = await store.createDocument("t".repeat(10_000), "body");
+    expect(doc.title).toHaveLength(MAX_TITLE_LENGTH);
+
+    await useDocumentsStore.getState().updateDocument(doc.id, { title: "r".repeat(10_000) });
+    const stored = await useDocumentsStore.getState().getDocument(doc.id);
+    expect(stored?.title).toHaveLength(MAX_TITLE_LENGTH);
   });
 });

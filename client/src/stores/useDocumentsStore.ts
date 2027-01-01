@@ -29,6 +29,14 @@ let dbPromise: Promise<IDBPDatabase<DocumentsDB>> | null = null;
 
 export const DB_VERSION = 2;
 
+/**
+ * Longest title kept (INJECTION-004). Titles come from typing, renames and
+ * imported backups; a multi-MB title used to be stored as is and then
+ * processed by the sidebar, search and every export.
+ */
+export const MAX_TITLE_LENGTH = 200;
+const capTitle = (title: string) => title.slice(0, MAX_TITLE_LENGTH);
+
 // Soft-deleted documents older than this are purged on load (MM-05).
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -212,7 +220,7 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
   createDocument: async (title: string, content = '') => {
     const newDoc: Document = {
       id: crypto.randomUUID(),
-      title,
+      title: capTitle(title),
       content,
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -252,6 +260,7 @@ export const useDocumentsStore = create<DocumentsState>((set, get) => ({
       const updatedDoc = {
         ...doc,
         ...updates,
+        ...(typeof updates.title === 'string' ? { title: capTitle(updates.title) } : {}),
         updatedAt: Date.now(),
       };
       await tx.store.put(updatedDoc);
