@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.0] - 2027-01-01
+
+No change to stored documents: the IndexedDB schema stays at version 2, so 4.x and 5.0 can be used on the same data.
+
+### Added
+- **Tags:** add tags to a document from its menu (**Edit tags**), see them as chips in the list, and filter the list by a tag. Search matches tags too. Tags survive **Export all** and **Import**.
+- **Command palette:** `Ctrl/Cmd + K` or the ⌘ button finds a document by typing part of its title or tags, and runs commands: new, duplicate, rename, export, print, import, theme, view, settings, shortcuts, About.
+- **Settings dialog** with line numbers and minimap toggles; every setting is remembered in this browser.
+- Status bar: the word count of the selected text, the reading time, and a save-state button that saves at once.
+- The document list shows a one-line text preview under each title.
+
+### Changed
+- On phones the header is one row; the Editor/Split/Preview switch is in the status bar.
+- The Export menu is grouped into *This document* and *All documents*, with shortcut hints.
+- The preview and HTML export render in a background worker with a 4-second budget, so a document that is very slow to render shows a notice instead of freezing the tab.
+
+### Fixed
+- Importing several documents while one was open replaced the content of all but the last with the open document's text.
+- "Changed in another tab" now really stops this tab from writing until you choose; an edit that races the other tab raises the banner instead of overwriting it.
+- A document moved to the trash or deleted in another tab is no longer edited silently; a banner offers Restore, Save as new document or Close.
+- A save that fails while you switch documents is kept and retried.
+- Backups that contain an empty document can be restored again.
+- Footnote links in the preview and in exported HTML jump to their notes again.
+- Long lines in the document list truncate instead of widening it; the toast close button has an accessible name.
+
+### Security
+- Full security audit of 4.0.1 (14 layers, independent verification, report in `docs/security/SECURITY_AUDIT_2027-01-01.md`): 1 high, 3 medium and 15 low findings, all fixed; info items are recorded.
+- Imports are bounded: one 50 MB budget per import, enforced while unzipping, a 5 MB cap for `manifest.json`, at most 5,000 documents, and titles of at most 200 characters.
+- The static server strips trailing slashes in linear time; client aborts are no longer logged as errors, and the log file rotates.
+- Exported HTML carries its own Content-Security-Policy and sends no referrer.
+- Monaco now uses the patched DOMPurify package instead of its vendored 3.4.17; a build check fails if another copy ships.
+- The release workflow publishes only a tag on `main` whose CI passed, and restores no dependency cache.
+- The self-host guide installs pm2 as a normal user, pinned; `.env.example` keeps the server in production mode; the dev server keeps Vite's default file deny list.
+- `npm audit`: 0 vulnerabilities.
+
 ## [4.0.1] - 2026-12-26
 
 No change to stored documents: the IndexedDB schema stays at version 2.

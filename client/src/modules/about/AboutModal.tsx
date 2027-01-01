@@ -15,8 +15,8 @@ interface AboutModalProps {
   onClose: () => void;
 }
 
-const APP_VERSION = '4.0.1';
-const RELEASE_DATE = 'December 2026';
+const APP_VERSION = '5.0.0';
+const RELEASE_DATE = 'January 2027';
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -69,13 +69,14 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
 
           {/* What's new */}
           <section>
-            <h3 className="font-semibold mb-2">What&apos;s new in 4.0</h3>
+            <h3 className="font-semibold mb-2">What&apos;s new in 5.0</h3>
             <ul className="text-sm text-muted-foreground space-y-1">
-              <li>• <strong>4.0.1</strong> — zip files made on a Mac import without extra junk documents, plus a security update for DOMPurify</li>
-              <li>• <strong>React 19, Express 5, Tailwind 4</strong> — the whole stack on current majors</li>
-              <li>• <strong>Security audit edition</strong> — every medium and low finding from a nine-layer audit is fixed; info items are recorded in the report</li>
-              <li>• <strong>Attested releases</strong> — tag builds ship a signed tarball, SBOM and checksums</li>
-              <li>• <strong>Clearer failures</strong> — a failed save now tells you instead of failing silently</li>
+              <li>• <strong>Tags</strong> — tag documents, see them as chips and filter the list by a tag</li>
+              <li>• <strong>Command palette</strong> — Ctrl/Cmd+K finds a document or runs a command</li>
+              <li>• <strong>Settings</strong> — a real dialog, with line numbers and minimap, all remembered</li>
+              <li>• <strong>Safer with big or strange files</strong> — the preview renders in the background and gives up after 4 seconds instead of freezing</li>
+              <li>• <strong>No lost edits</strong> — restoring a backup and working in two tabs no longer overwrite documents</li>
+              <li>• <strong>Security audit</strong> — every high, medium and low finding from a 14-layer audit is fixed</li>
               <li>• <strong>Same local-first promise</strong> — documents stay in this browser, schema unchanged</li>
             </ul>
           </section>

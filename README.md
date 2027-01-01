@@ -3,7 +3,7 @@
 **A fast, local-first Markdown editor with live preview. Your documents stay in your browser.**
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-4.0.1-blue" alt="v4.0.1" />
+  <img src="https://img.shields.io/badge/version-5.0.0-blue" alt="v5.0.0" />
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white" alt="Node 22+" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
@@ -47,19 +47,22 @@ You write in Monaco, the editor from VS Code. The preview renders GitHub Flavore
 
 **Writing**
 
-- Monaco editor with Markdown highlighting, adjustable font size (10–24 px) and word wrap.
+- Monaco editor with Markdown highlighting. **Settings** (font size 10–24 px, word wrap, line numbers, minimap, sync scroll, theme) are remembered per browser.
 - Three views: **Editor**, **Split** (50/50) and **Preview**. The editor keeps its undo history when you switch views.
-- **Sync scroll** in Split view: the editor and preview scroll together, in both directions, tracking by source line. Turn it off in **Settings → Sync Scroll** (on by default, remembered per browser).
+- **Sync scroll** in Split view: the editor and preview scroll together, in both directions, tracking by source line. Turn it off in **Settings → Sync scroll** (on by default).
 - GitHub Flavored Markdown: tables, task lists, strikethrough, fenced code blocks.
 - Math with KaTeX: inline `$...$` and block `$$...$$`.
 - Syntax highlighting in code blocks (Prism).
 - Remote images over `https://` show in the preview.
-- Status bar with word and character count, cursor position (Ln, Col) and save state.
+- Status bar with word count (and the selection's), reading time, characters, cursor position (Ln, Col) and the save state, which saves at once when clicked.
+- The preview renders in a background worker; a document that takes more than 4 seconds shows a notice instead of freezing the tab.
 - Light and dark theme.
 
 **Documents**
 
-- Create, rename, duplicate and search documents. The last edited document moves to the top of the list.
+- Create, rename, duplicate and search documents. The last edited document moves to the top of the list, with a one-line text preview.
+- **Tags:** add them from a document's menu (**Edit tags**), see them as chips, and filter the list by one. Search matches tags too.
+- **Command palette:** `Ctrl/Cmd + K` finds a document by typing part of its title and runs common commands.
 - **Autosave** 500 ms after you stop typing, or save at once with `Ctrl/Cmd + S`.
 - **Trash:** deleted documents go to the trash. Restore them, delete them forever or empty the trash. Items older than 30 days are removed automatically.
 - **Two tabs, one document:** tabs stay in sync. If the other tab saved a change while you have unsaved edits, a banner asks you to **Reload** or **Keep mine**, so no edit is lost silently.
@@ -85,6 +88,7 @@ You write in Monaco, the editor from VS Code. The preview renders GitHub Flavore
 | `Ctrl/Cmd + S` | Save the document now   |
 | `Ctrl/Cmd + E` | Export as Markdown      |
 | `Ctrl/Cmd + /` | Show the shortcuts help |
+| `Ctrl/Cmd + K` | Command palette         |
 
 Inside the editor, the usual Monaco shortcuts work too, for example `Ctrl/Cmd + Z` (undo) and `Ctrl/Cmd + F` (find).
 
@@ -249,6 +253,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 | Version   | Date       | Highlights                                                                                                                 |
 | --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [**5.0.0**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#500---2027-01-01) | 2027-01-01 | Tags, Ctrl/Cmd+K command palette, Settings dialog, one-row phone header; preview in a time-boxed worker; import data-loss and cross-tab fixes; security audit (all high, medium and low findings fixed) |
 | [**4.0.1**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#401---2026-12-26) | 2026-12-26 | Fix: Mac zip files import without extra `._` documents; cleaner export file names; DOMPurify override 3.5.1 (lockfile only, see the changelog correction); helmet 9, TypeScript 6 |
 | [**4.0.0**](https://github.com/hexawulf/MarkdownMate/blob/main/CHANGELOG.md#400---2026-11-30) | 2026-11-30 | React 19, Express 5, Tailwind 4, security audit fixes, attested releases, IndexedDB upgrade-safety check |
 | **3.5.2** | 2026-11-29 | Fix: a deleted document no longer reappears in the list when its pending autosave runs |
