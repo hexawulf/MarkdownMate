@@ -111,7 +111,8 @@ Configuration is small. Copy `.env.example` to `.env` if you want to change it (
 | Variable   | Default                          | Purpose                     |
 | ---------- | -------------------------------- | --------------------------- |
 | `PORT`     | `5004`                           | Port to listen on           |
-| `NODE_ENV` | (none)                           | `production` serves `dist/` |
+| `NODE_ENV` | `production`                     | `production` serves `dist/`; only `npm run dev` uses `development` |
+| `HOST`     | `127.0.0.1`                      | Interface to listen on      |
 | `LOG_FILE` | `~/logs/markdownmate.log`        | Winston log file            |
 
 ## Scripts

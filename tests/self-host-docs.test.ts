@@ -29,4 +29,14 @@ describe("self-host docs", () => {
       expect(line).toContain("--ignore-scripts");
     }
   });
+
+  // CONTAINERS-001 (2027-01-01 audit): dotenv never overrides a variable that
+  // is already set, but `node dist/index.js` has none set, so a .env copied
+  // from a NODE_ENV=development example turned production into the Vite dev
+  // server (transformed source, absolute paths, dev-only CSP hash).
+  it("ship an .env.example that keeps the server in production", () => {
+    const example = read(".env.example");
+    const value = /^\s*NODE_ENV\s*=\s*(\S+)/m.exec(example)?.[1];
+    expect(value === undefined || value === "production", `NODE_ENV=${value}`).toBe(true);
+  });
 });
